@@ -1,0 +1,42 @@
+{
+  "nav.inicio": "shahchel",
+  "nav.catalogo": "Catálogo",
+  "nav.categorias": "Categorías",
+  "nav.guia": "Guía",
+  "nav.consejos": "Consejos",
+  "nav.sobre": "Sobre",
+  "nav.favoritos": "Favoritos",
+  "nav.perfil": "Perfil",
+
+  "lang.label": "C'op",
+  "lang.es": "Español",
+  "lang.tz": "Tzeltal",
+
+  "home.badge": "Consulta herbal digital",
+  "home.title": "HerbaIA",
+  "home.subtitle": "Ilawil te wamal pox soc ya spas nopel te poxetic.",
+  "home.btnCategorias": "Explorar categorías",
+  "home.btnCatalogo": "Ver catálogo",
+
+  "home.infoBadge": "¿Qué encontrarás aquí?",
+  "home.infoTitle": "Una base visual para consultar plantas medicinales",
+  "home.infoText": "HerbaIA está pensada como una plataforma de consulta donde el usuario puede explorar plantas medicinales, revisar información básica y acceder a una experiencia más ordenada y atractiva.",
+
+  "home.mobileOnlyTitle": "Escaneo solo en móvil",
+  "home.mobileOnlyText": "La identificación por imagen formará parte de la aplicación móvil de HerbaIA. En la web, el enfoque principal será la consulta del catálogo, categorías, consejos y contenido informativo.",
+
+  "home.destacadasBadge": "Plantas destacadas",
+  "home.destacadasTitle": "Ejemplos reales dentro del catálogo",
+  "home.destacadasText": "Estas tarjetas muestran el tipo de información que puede consultarse dentro de HerbaIA.",
+
+  "home.categoriasBadge": "Explora por categorías",
+  "home.categoriasTitle": "Una navegación más visual y organizada",
+  "home.categoriasText": "La información puede recorrerse por grupos para que la búsqueda se sienta más clara y menos pesada.",
+
+  "home.responsableBtn": "Ver guía",
+  "home.ctaBadge": "Empieza ahora",
+  "home.ctaTitle": "Conoce más sobre HerbaIA",
+  "home.ctaText": "Descubre el enfoque del proyecto, su propósito y la forma en que se organiza la información dentro de la plataforma.",
+  "home.ctaSobre": "Sobre HerbaIA",
+  "home.ctaConsejos": "Consejos"
+}
