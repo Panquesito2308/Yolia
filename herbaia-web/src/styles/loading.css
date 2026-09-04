@@ -1,0 +1,55 @@
+.loading-container{
+
+    display:flex;
+    flex-direction:column;
+
+    align-items:center;
+    justify-content:center;
+
+    padding:80px 20px;
+
+    text-align:center;
+}
+
+.loading-circle{
+
+    width:85px;
+    height:85px;
+
+    border-radius:50%;
+
+    background:#edf5ee;
+
+    display:flex;
+    justify-content:center;
+    align-items:center;
+
+    color:#2f4f38;
+
+    animation:loadingFloat 2s infinite ease-in-out;
+}
+
+.loading-container h3{
+
+    margin-top:20px;
+
+    color:#4c5f4e;
+
+    font-weight:700;
+}
+
+@keyframes loadingFloat{
+
+0%{
+transform:translateY(0);
+}
+
+50%{
+transform:translateY(-10px) scale(1.05);
+}
+
+100%{
+transform:translateY(0);
+}
+
+}

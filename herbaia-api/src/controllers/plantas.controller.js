@@ -24,11 +24,16 @@ const obtenerPlantas = async (req, res) => {
 
     res.json(rows);
   } catch (error) {
-    console.error("Error al obtener plantas:", error);
-    res.status(500).json({
-      mensaje: "Error interno del servidor",
-    });
-  }
+  console.error("Error al obtener plantas:", error);
+
+  res.status(500).json({
+    mensaje: "Error interno del servidor",
+    error: error.message,
+    codigo: error.code,
+    errno: error.errno,
+    sqlState: error.sqlState
+  });
+}
 };
 
 const obtenerPlantaPorId = async (req, res) => {

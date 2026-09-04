@@ -2,52 +2,130 @@ import {
   LayoutDashboard,
   Leaf,
   Users,
+  UserRound,
   Building2,
   ClipboardCheck,
-  Settings
+  CreditCard,
+  Settings,
 } from "lucide-react";
 
 import { NavLink } from "react-router-dom";
 
+import logoYolia from "../../assets/YOLIA-W.png";
+
+type OpcionMenu = {
+  ruta: string;
+  texto: string;
+  icono: typeof LayoutDashboard;
+  exacta?: boolean;
+};
+
+const opcionesMenu: OpcionMenu[] = [
+  {
+    ruta: "/admin",
+    texto: "Dashboard",
+    icono: LayoutDashboard,
+    exacta: true,
+  },
+  {
+    ruta: "/admin/plantas",
+    texto: "Plantas",
+    icono: Leaf,
+  },
+  {
+    ruta: "/admin/revisiones",
+    texto: "Revisiones",
+    icono: ClipboardCheck,
+  },
+  {
+    ruta: "/admin/usuarios",
+    texto: "Usuarios",
+    icono: UserRound,
+  },
+  {
+    ruta: "/admin/investigadores",
+    texto: "Investigadores",
+    icono: Users,
+  },
+  {
+    ruta: "/admin/centros",
+    texto: "Centros",
+    icono: Building2,
+  },
+  {
+    ruta: "/admin/suscripciones",
+    texto: "Suscripciones",
+    icono: CreditCard,
+  },
+  {
+    ruta: "/admin/configuracion",
+    texto: "Configuración",
+    icono: Settings,
+  },
+];
+
 export default function AdminSidebar() {
   return (
     <aside className="admin-sidebar">
-      <div className="admin-logo">
-        <h2>Yolia</h2>
-        <span>Panel administrativo</span>
+      {/* LOGO */}
+
+      <div className="admin-sidebar-brand">
+        <img
+          src={logoYolia}
+          alt="Yolia"
+          className="admin-sidebar-brand-logo"
+        />
       </div>
 
-      <nav>
-        <NavLink to="/admin">
-          <LayoutDashboard size={20} />
-          Dashboard
-        </NavLink>
+      <div className="admin-sidebar-divider" />
 
-        <NavLink to="/admin/plantas">
-          <Leaf size={20} />
-          Plantas
-        </NavLink>
+      <span className="admin-sidebar-section-title">
+        Menú principal
+      </span>
 
-        <NavLink to="/admin/investigadores">
-          <Users size={20} />
-          Investigadores
-        </NavLink>
+      <nav className="admin-sidebar-nav">
+        {opcionesMenu.map((opcion) => {
+          const Icono = opcion.icono;
 
-        <NavLink to="/admin/centros">
-          <Building2 size={20} />
-          Centros
-        </NavLink>
+          return (
+            <NavLink
+              key={opcion.ruta}
+              to={opcion.ruta}
+              end={opcion.exacta}
+              className={({ isActive }) =>
+                `admin-sidebar-link ${
+                  isActive ? "active" : ""
+                }`
+              }
+            >
+              <span className="admin-sidebar-active-line" />
 
-        <NavLink to="/admin/revisiones">
-          <ClipboardCheck size={20} />
-          Revisiones
-        </NavLink>
+              <span className="admin-sidebar-link-icon">
+                <Icono
+                  size={19}
+                  strokeWidth={1.9}
+                />
+              </span>
 
-        <NavLink to="/admin/configuracion">
-          <Settings size={20} />
-          Configuración
-        </NavLink>
+              <span>{opcion.texto}</span>
+            </NavLink>
+          );
+        })}
       </nav>
+
+      <div className="admin-sidebar-footer">
+        <div className="admin-sidebar-footer-icon">
+          <Leaf size={17} />
+        </div>
+
+        <div>
+          <strong>Yolia</strong>
+
+          <span>
+            Plantas medicinales verificadas
+          </span>
+        </div>
+      </div>
     </aside>
   );
 }

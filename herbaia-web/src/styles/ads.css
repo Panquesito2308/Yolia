@@ -1,0 +1,81 @@
+.yolia-ad-container,
+.yolia-ad-demo {
+  width: min(1100px, calc(100% - 32px));
+  min-height: 110px;
+
+  margin: 28px auto;
+  padding: 14px;
+
+  border: 1px solid
+    rgba(47, 79, 56, 0.12);
+  border-radius: 18px;
+
+  background: #ffffff;
+
+  box-shadow:
+    0 12px 32px
+    rgba(31, 65, 49, 0.06);
+}
+
+.yolia-ad-label,
+.yolia-ad-demo > span {
+  display: block;
+
+  margin-bottom: 9px;
+
+  color: #929c96;
+
+  font-size: 0.64rem;
+  font-weight: 800;
+
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.yolia-ad-demo {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 5px;
+
+  min-height: 125px;
+
+  text-align: center;
+
+  background:
+    linear-gradient(
+      135deg,
+      #f7faf7,
+      #eef4ef
+    );
+}
+
+.yolia-ad-demo strong {
+  color: #315447;
+
+  font-size: 0.95rem;
+}
+
+.yolia-ad-demo small {
+  color: #7f8b84;
+
+  font-size: 0.73rem;
+}
+
+.adsbygoogle {
+  width: 100%;
+  min-height: 90px;
+}
+
+@media (max-width: 700px) {
+  .yolia-ad-container,
+  .yolia-ad-demo {
+    width:
+      calc(100% - 20px);
+
+    margin:
+      18px auto;
+
+    border-radius: 14px;
+  }
+}

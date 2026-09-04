@@ -1,142 +1,378 @@
+/* =====================================================
+   PÁGINA
+===================================================== */
+
 .catalogo-page {
   min-height: 100vh;
-  padding: 130px 24px 60px;
+  padding: 135px 24px 80px;
+
+  background:
+    radial-gradient(
+      circle at top right,
+      rgba(155, 210, 164, 0.18),
+      transparent 30%
+    ),
+    #f7f7f2;
 }
 
 .catalogo-container {
-  max-width: 1200px;
+  width: min(1200px, 100%);
   margin: 0 auto;
 }
 
+/* =====================================================
+   ENCABEZADO
+===================================================== */
+
 .catalogo-header {
-  margin-bottom: 28px;
+  margin-bottom: 34px;
+}
+
+.catalogo-eyebrow {
+  display: inline-flex;
+  align-items: center;
+
+  margin-bottom: 13px;
+  padding: 8px 14px;
+
+  border-radius: 999px;
+
+  color: #2f6f4f;
+  background: #e4f1e7;
+
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .catalogo-title {
-  font-size: 44px;
-  color: #214c37;
-  margin-bottom: 10px;
+  max-width: 760px;
+
+  margin: 0 0 13px;
+
+  color: #173f30;
+
+  font-size: clamp(2.5rem, 5vw, 4.6rem);
+  line-height: 1.03;
+  letter-spacing: -0.05em;
 }
 
 .catalogo-subtitle {
-  color: #5b6b61;
-  font-size: 18px;
-  margin-bottom: 20px;
-  line-height: 1.7;
+  max-width: 720px;
+
+  margin: 0 0 28px;
+
+  color: #66756c;
+
+  font-size: 1rem;
+  line-height: 1.8;
 }
 
+/* =====================================================
+   BUSCADOR
+===================================================== */
+
 .catalogo-topbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
   gap: 14px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
+
+  margin-bottom: 18px;
+}
+
+.catalogo-search-wrap {
+  position: relative;
+}
+
+.catalogo-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 17px;
+
+  color: #7f9186;
+  font-size: 1.3rem;
+
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .catalogo-search {
-  flex: 1 1 280px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  border: 1px solid #cfe3d5;
+  width: 100%;
+  min-height: 54px;
+
+  padding: 0 18px 0 50px;
+
+  border: 1px solid #cfdfd3;
+  border-radius: 16px;
   outline: none;
-  font-size: 16px;
-  background: #fff;
-  transition: box-shadow 0.25s ease, border-color 0.25s ease;
+
+  color: #173f30;
+  background: #ffffff;
+
+  font-size: 0.95rem;
+
+  box-shadow:
+    0 10px 24px
+    rgba(26, 74, 52, 0.05);
+
+  transition:
+    border-color 0.25s ease,
+    box-shadow 0.25s ease,
+    transform 0.25s ease;
+}
+
+.catalogo-search::placeholder {
+  color: #9aa69f;
 }
 
 .catalogo-search:focus {
-  border-color: #7bb08c;
-  box-shadow: 0 0 0 4px rgba(47, 111, 79, 0.08);
+  border-color: #6fa184;
+
+  box-shadow:
+    0 0 0 4px
+      rgba(47, 111, 79, 0.09),
+    0 14px 30px
+      rgba(26, 74, 52, 0.08);
+
+  transform: translateY(-1px);
 }
 
 .catalogo-results {
-  background: #e8f4eb;
-  color: #2f6f4f;
-  padding: 14px 18px;
-  border-radius: 14px;
-  font-weight: 700;
+  min-width: 130px;
+  padding: 10px 18px;
+
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+
+  border: 1px solid #d6e6da;
+  border-radius: 16px;
+
+  color: #2f6f4f;
+  background: #eaf5ed;
 }
+
+.catalogo-results strong {
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.catalogo-results span {
+  margin-top: 4px;
+
+  color: #6e8175;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+/* =====================================================
+   FILTROS
+===================================================== */
 
 .catalogo-filters {
   display: flex;
-  gap: 10px;
   flex-wrap: wrap;
+  gap: 10px;
 }
 
 .catalogo-filter-btn {
-  padding: 10px 16px;
-  border-radius: 999px;
+  min-height: 40px;
+  padding: 0 16px;
+
   border: 1px solid #bfd8c5;
-  background: #fff;
+  border-radius: 999px;
+
   color: #2f6f4f;
+  background: #ffffff;
+
+  font-size: 0.8rem;
+  font-weight: 700;
+
   cursor: pointer;
-  font-weight: 600;
-  transition: all 0.25s ease;
+
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease,
+    background-color 0.25s ease,
+    color 0.25s ease;
 }
 
 .catalogo-filter-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 16px rgba(47, 111, 79, 0.08);
+
+  box-shadow:
+    0 8px 18px
+      rgba(47, 111, 79, 0.1);
 }
 
 .catalogo-filter-btn.active {
-  background: #2f6f4f;
-  color: #fff;
   border-color: #2f6f4f;
+
+  color: #ffffff;
+  background: #2f6f4f;
+
+  box-shadow:
+    0 10px 20px
+      rgba(47, 111, 79, 0.2);
 }
+
+/* =====================================================
+   ANUNCIO
+===================================================== */
+
+.catalogo-ad-banner {
+  margin-top: 34px;
+  margin-bottom: 50px;
+}
+
+/* =====================================================
+   GRID
+===================================================== */
 
 .catalogo-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
-  gap: 22px;
+  grid-template-columns:
+    repeat(
+      auto-fit,
+      minmax(270px, 1fr)
+    );
+  gap: 24px;
 }
 
+/* =====================================================
+   TARJETAS
+===================================================== */
+
 .planta-card {
-  background: #ffffff;
-  border-radius: 22px;
   overflow: hidden;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
-  border: 1px solid #e2ece5;
-  transition: transform 0.28s ease, box-shadow 0.28s ease;
+
+  border: 1px solid #e0ebe3;
+  border-radius: 24px;
+
+  background: #ffffff;
+
+  box-shadow:
+    0 12px 30px
+      rgba(23, 63, 46, 0.07);
+
+  transition:
+    transform 0.32s ease,
+    box-shadow 0.32s ease,
+    border-color 0.32s ease;
 }
 
 .planta-card:hover {
+  border-color: #c7ddcd;
+
   transform: translateY(-8px);
-  box-shadow: 0 18px 32px rgba(0, 0, 0, 0.12);
+
+  box-shadow:
+    0 24px 46px
+      rgba(23, 63, 46, 0.14);
 }
 
 .planta-image-wrap {
   position: relative;
+
+  height: 235px;
+
   overflow: hidden;
-  height: 210px;
+  background: #eef5ef;
 }
 
 .planta-image {
   width: 100%;
   height: 100%;
+
   object-fit: cover;
-  transition: transform 0.45s ease;
+
+  transition:
+    transform 0.6s
+      cubic-bezier(
+        0.22,
+        1,
+        0.36,
+        1
+      ),
+    filter 0.35s ease;
 }
 
 .planta-card:hover .planta-image {
-  transform: scale(1.08);
+  transform: scale(1.07);
+  filter: saturate(1.06);
 }
+
+.planta-image-gradient {
+  position: absolute;
+  inset: 0;
+
+  background:
+    linear-gradient(
+      180deg,
+      rgba(5, 25, 16, 0.02),
+      rgba(5, 25, 16, 0.52)
+    );
+
+  pointer-events: none;
+}
+
+.planta-category-badge {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+
+  padding: 7px 11px;
+
+  border: 1px solid
+    rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+
+  color: #ffffff;
+  background:
+    rgba(12, 48, 31, 0.52);
+
+  backdrop-filter: blur(10px);
+
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+/* =====================================================
+   FAVORITOS
+===================================================== */
 
 .planta-favorite-btn {
   position: absolute;
   top: 14px;
   right: 14px;
+
   width: 44px;
   height: 44px;
+
+  display: grid;
+  place-items: center;
+
   border: none;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.92);
-  color: #647067;
+
+  color: #657169;
+  background:
+    rgba(255, 255, 255, 0.94);
+
+  box-shadow:
+    0 8px 18px
+      rgba(0, 0, 0, 0.1);
+
+  font-size: 1.25rem;
+
   cursor: pointer;
-  font-size: 20px;
-  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.08);
-  transition: transform 0.25s ease, background 0.25s ease, color 0.25s ease;
+
+  transition:
+    transform 0.25s ease,
+    background-color 0.25s ease,
+    color 0.25s ease;
 }
 
 .planta-favorite-btn:hover {
@@ -144,57 +380,130 @@
 }
 
 .planta-favorite-btn.active {
-  background: #ffe9e9;
-  color: #d62828;
+  color: #c82e38;
+  background: #ffe8ea;
 }
 
+/* =====================================================
+   CONTENIDO DE TARJETA
+===================================================== */
+
 .planta-body {
-  padding: 22px;
+  padding: 23px;
+}
+
+.planta-heading {
+  margin-bottom: 17px;
+}
+
+.planta-card-label {
+  display: block;
+
+  margin-bottom: 7px;
+
+  color: #799084;
+
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .planta-name {
-  font-size: 24px;
-  color: #2f6f4f;
-  margin-bottom: 10px;
+  margin: 0 0 5px;
+
+  color: #234f39;
+
+  font-size: 1.55rem;
+  line-height: 1.15;
 }
 
-.planta-text {
-  margin-bottom: 8px;
-  color: #4f5d54;
-  line-height: 1.6;
+.planta-scientific {
+  margin: 0;
+
+  color: #849188;
+
+  font-size: 0.84rem;
+  font-style: italic;
 }
+
+.planta-info-row {
+  padding: 13px 0;
+
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+
+  border-top: 1px solid #edf2ee;
+  border-bottom: 1px solid #edf2ee;
+}
+
+.planta-info-row span {
+  color: #849188;
+  font-size: 0.76rem;
+}
+
+.planta-info-row strong {
+  color: #2f6f4f;
+  font-size: 0.78rem;
+  text-align: right;
+}
+
+/* =====================================================
+   ACCIONES
+===================================================== */
 
 .planta-actions {
-  display: flex;
-  gap: 10px;
   margin-top: 18px;
+
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
 }
 
 .btn-detail,
 .btn-save {
+  min-height: 45px;
+  padding: 0 16px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
   border: none;
   border-radius: 12px;
-  padding: 12px;
-  font-weight: 700;
+
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 800;
+
   cursor: pointer;
-  transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease,
+    background-color 0.25s ease;
 }
 
 .btn-detail {
-  flex: 1;
+  color: #ffffff;
   background: #2f6f4f;
-  color: white;
 }
 
 .btn-detail:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 20px rgba(47, 111, 79, 0.22);
+
+  box-shadow:
+    0 12px 22px
+      rgba(47, 111, 79, 0.23);
 }
 
 .btn-save {
-  background: #edf7f0;
-  color: #2f6f4f;
   min-width: 110px;
+
+  color: #2f6f4f;
+  background: #edf7f0;
 }
 
 .btn-save:hover {
@@ -202,40 +511,81 @@
   background: #dff1e5;
 }
 
+.btn-save.active {
+  color: #b52e38;
+  background: #ffecef;
+}
+
+/* =====================================================
+   VACÍO
+===================================================== */
+
 .catalogo-empty {
-  text-align: center;
-  background: white;
+  padding: 40px 24px;
+
   border: 1px solid #e2ece5;
   border-radius: 22px;
-  padding: 36px 24px;
+
   color: #617066;
+  background: #ffffff;
+
+  text-align: center;
 }
+
+/* =====================================================
+   ESTADOS DESHABILITADOS
+===================================================== */
+
+.planta-favorite-btn:disabled,
+.btn-save:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* =====================================================
+   MODAL ANTIGUO
+   Se conserva por compatibilidad.
+===================================================== */
 
 .modal-overlay {
   position: fixed;
+  z-index: 1000;
   inset: 0;
-  background: rgba(0, 0, 0, 0.45);
+
+  padding: 20px;
+
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
-  z-index: 1000;
+
+  background:
+    rgba(0, 0, 0, 0.45);
+
   animation: fadeIn 0.2s ease;
 }
 
 .modal-card {
   width: 100%;
   max-width: 560px;
-  background: #fff;
-  border-radius: 24px;
+
   overflow: hidden;
-  box-shadow: 0 22px 40px rgba(0, 0, 0, 0.18);
+
+  border-radius: 24px;
+
+  background: #ffffff;
+
+  box-shadow:
+    0 22px 40px
+      rgba(0, 0, 0, 0.18);
+
   animation: slideUp 0.25s ease;
 }
 
 .modal-image {
   width: 100%;
   height: 260px;
+
   object-fit: cover;
 }
 
@@ -244,43 +594,55 @@
 }
 
 .modal-title {
-  color: #214c37;
   margin-bottom: 12px;
-  font-size: 32px;
+
+  color: #214c37;
+
+  font-size: 2rem;
 }
 
 .modal-text {
   margin-bottom: 12px;
+
   color: #4f5d54;
+
   line-height: 1.8;
 }
 
 .modal-description {
   margin-bottom: 20px;
+
   color: #5f6d63;
+
   line-height: 1.8;
 }
 
 .modal-close {
   width: 100%;
-  background: #2f6f4f;
-  color: white;
+  min-height: 45px;
+
   border: none;
   border-radius: 12px;
-  padding: 13px;
+
+  color: #ffffff;
+  background: #2f6f4f;
+
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
 
-.modal-close:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 20px rgba(47, 111, 79, 0.2);
-}
+/* =====================================================
+   ANIMACIONES
+===================================================== */
 
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes slideUp {
@@ -288,31 +650,58 @@
     opacity: 0;
     transform: translateY(22px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
   }
 }
 
+/* =====================================================
+   RESPONSIVE
+===================================================== */
+
 @media (max-width: 768px) {
   .catalogo-page {
-    padding: 115px 18px 50px;
+    padding:
+      115px 14px
+      55px;
   }
 
-  .catalogo-title {
-    font-size: 34px;
+  .catalogo-topbar {
+    grid-template-columns: 1fr;
+  }
+
+  .catalogo-results {
+    min-width: 0;
+
+    flex-direction: row;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .catalogo-results span {
+    margin-top: 0;
+  }
+
+  .catalogo-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .planta-image-wrap {
+    height: 240px;
   }
 
   .planta-actions {
-    flex-direction: column;
+    grid-template-columns: 1fr;
   }
 
   .btn-save {
-    min-width: unset;
     width: 100%;
+    min-width: 0;
   }
 
   .modal-title {
-    font-size: 26px;
+    font-size: 1.65rem;
   }
-}   
+}

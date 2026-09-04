@@ -1,6 +1,19 @@
 const pool = require("../config/db");
 
 /* =========================
+   VALIDACIONES
+========================= */
+
+const REGEX_NOMBRE =
+  /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s.,()'-]+$/;
+
+const REGEX_CORREO =
+  /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+const REGEX_TELEFONO =
+  /^\d{10}$/;
+
+/* =========================
    OBTENER CENTROS
 ========================= */
 const obtenerCentros = async (req, res) => {
@@ -18,16 +31,82 @@ const obtenerCentros = async (req, res) => {
       LEFT JOIN usuarios u
         ON c.id_centro = u.id_centro
         AND u.rol = 'investigador'
-      GROUP BY c.id_centro
-      ORDER BY c.nombre
+      GROUP BY
+        c.id_centro,
+        c.nombre,
+        c.institucion,
+        c.correo_contacto,
+        c.telefono,
+        c.activo
+      ORDER BY c.nombre ASC
     `);
 
-    res.json(rows);
+    return res.json(rows);
   } catch (error) {
-    console.error("Error al obtener centros:", error);
+    console.error(
+      "Error al obtener centros:",
+      error
+    );
 
-    res.status(500).json({
+    return res.status(500).json({
       mensaje: "Error al obtener centros",
+    });
+  }
+};
+
+/* =========================
+   OBTENER CENTRO POR ID
+========================= */
+const obtenerCentroPorId = async (
+  req,
+  res
+) => {
+  try {
+    const idCentro = Number(
+      req.params.id
+    );
+
+    if (
+      !Number.isInteger(idCentro) ||
+      idCentro <= 0
+    ) {
+      return res.status(400).json({
+        mensaje:
+          "El identificador del centro no es válido",
+      });
+    }
+
+    const [rows] = await pool.query(
+      `
+      SELECT
+        id_centro,
+        nombre,
+        institucion,
+        correo_contacto,
+        telefono,
+        activo
+      FROM centros_investigacion
+      WHERE id_centro = ?
+      LIMIT 1
+      `,
+      [idCentro]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({
+        mensaje: "Centro no encontrado",
+      });
+    }
+
+    return res.json(rows[0]);
+  } catch (error) {
+    console.error(
+      "Error al obtener centro:",
+      error
+    );
+
+    return res.status(500).json({
+      mensaje: "Error al obtener centro",
     });
   }
 };
@@ -44,60 +123,171 @@ const crearCentro = async (req, res) => {
       telefono,
     } = req.body;
 
+    const nombreLimpio =
+      nombre?.trim() ?? "";
+
+    const institucionLimpia =
+      institucion?.trim() ?? "";
+
+    const correoLimpio =
+      correo_contacto
+        ?.trim()
+        .toLowerCase() ?? "";
+
+    const telefonoLimpio =
+      telefono?.trim() ?? "";
+
     if (
-      !nombre?.trim() ||
-      !institucion?.trim() ||
-      !correo_contacto?.trim() ||
-      !telefono?.trim()
+      !nombreLimpio ||
+      !institucionLimpia ||
+      !correoLimpio ||
+      !telefonoLimpio
     ) {
       return res.status(400).json({
-        mensaje: "Todos los campos son obligatorios",
+        mensaje:
+          "Todos los campos son obligatorios",
       });
     }
 
-    const [existe] = await pool.query(
-      `
-      SELECT id_centro
-      FROM centros_investigacion
-      WHERE nombre = ?
-      LIMIT 1
-      `,
-      [nombre.trim()]
-    );
-
-    if (existe.length > 0) {
+    if (nombreLimpio.length < 3) {
       return res.status(400).json({
-        mensaje: "Ya existe un centro con ese nombre",
+        mensaje:
+          "El nombre del centro debe tener al menos 3 caracteres",
       });
     }
 
-    await pool.query(
-      `
-      INSERT INTO centros_investigacion
-      (
-        nombre,
-        institucion,
-        correo_contacto,
-        telefono,
-        activo
-      )
-      VALUES (?, ?, ?, ?, 1)
-      `,
-      [
-        nombre.trim(),
-        institucion.trim(),
-        correo_contacto.trim(),
-        telefono.trim(),
-      ]
-    );
+    if (
+      !REGEX_NOMBRE.test(nombreLimpio)
+    ) {
+      return res.status(400).json({
+        mensaje:
+          "El nombre del centro solo puede contener letras",
+      });
+    }
 
-    res.status(201).json({
-      mensaje: "Centro creado correctamente",
+    if (
+      institucionLimpia.length < 3
+    ) {
+      return res.status(400).json({
+        mensaje:
+          "La institución debe tener al menos 3 caracteres",
+      });
+    }
+
+    if (
+      !REGEX_NOMBRE.test(
+        institucionLimpia
+      )
+    ) {
+      return res.status(400).json({
+        mensaje:
+          "La institución solo puede contener letras",
+      });
+    }
+
+    if (
+      !REGEX_CORREO.test(correoLimpio)
+    ) {
+      return res.status(400).json({
+        mensaje:
+          "El correo electrónico no es válido",
+      });
+    }
+
+    if (
+      !REGEX_TELEFONO.test(
+        telefonoLimpio
+      )
+    ) {
+      return res.status(400).json({
+        mensaje:
+          "El teléfono debe contener exactamente 10 números",
+      });
+    }
+
+    const [centrosConMismoNombre] =
+      await pool.query(
+        `
+        SELECT id_centro
+        FROM centros_investigacion
+        WHERE LOWER(nombre) = LOWER(?)
+        LIMIT 1
+        `,
+        [nombreLimpio]
+      );
+
+    if (
+      centrosConMismoNombre.length > 0
+    ) {
+      return res.status(409).json({
+        mensaje:
+          "Ya existe un centro con ese nombre",
+      });
+    }
+
+    const [centrosConMismoCorreo] =
+      await pool.query(
+        `
+        SELECT id_centro
+        FROM centros_investigacion
+        WHERE LOWER(correo_contacto) = LOWER(?)
+        LIMIT 1
+        `,
+        [correoLimpio]
+      );
+
+    if (
+      centrosConMismoCorreo.length > 0
+    ) {
+      return res.status(409).json({
+        mensaje:
+          "Ya existe un centro con ese correo",
+      });
+    }
+
+    const [resultado] =
+      await pool.query(
+        `
+        INSERT INTO centros_investigacion
+        (
+          nombre,
+          institucion,
+          correo_contacto,
+          telefono,
+          activo
+        )
+        VALUES (?, ?, ?, ?, 1)
+        `,
+        [
+          nombreLimpio,
+          institucionLimpia,
+          correoLimpio,
+          telefonoLimpio,
+        ]
+      );
+
+    return res.status(201).json({
+      mensaje:
+        "Centro creado correctamente",
+      centro: {
+        id_centro: resultado.insertId,
+        nombre: nombreLimpio,
+        institucion:
+          institucionLimpia,
+        correo_contacto:
+          correoLimpio,
+        telefono: telefonoLimpio,
+        activo: 1,
+        investigadores: 0,
+      },
     });
   } catch (error) {
-    console.error("Error al crear centro:", error);
+    console.error(
+      "Error al crear centro:",
+      error
+    );
 
-    res.status(500).json({
+    return res.status(500).json({
       mensaje: "Error al crear centro",
     });
   }
@@ -106,26 +296,170 @@ const crearCentro = async (req, res) => {
 /* =========================
    ACTUALIZAR CENTRO
 ========================= */
-const actualizarCentro = async (req, res) => {
+const actualizarCentro = async (
+  req,
+  res
+) => {
   try {
-    const { id } = req.params;
+    const idCentro = Number(
+      req.params.id
+    );
 
     const {
       nombre,
       institucion,
       correo_contacto,
       telefono,
-      activo,
     } = req.body;
 
     if (
-      !nombre?.trim() ||
-      !institucion?.trim() ||
-      !correo_contacto?.trim() ||
-      !telefono?.trim()
+      !Number.isInteger(idCentro) ||
+      idCentro <= 0
     ) {
       return res.status(400).json({
-        mensaje: "Todos los campos son obligatorios",
+        mensaje:
+          "El identificador del centro no es válido",
+      });
+    }
+
+    const nombreLimpio =
+      nombre?.trim() ?? "";
+
+    const institucionLimpia =
+      institucion?.trim() ?? "";
+
+    const correoLimpio =
+      correo_contacto
+        ?.trim()
+        .toLowerCase() ?? "";
+
+    const telefonoLimpio =
+      telefono?.trim() ?? "";
+
+    if (
+      !nombreLimpio ||
+      !institucionLimpia ||
+      !correoLimpio ||
+      !telefonoLimpio
+    ) {
+      return res.status(400).json({
+        mensaje:
+          "Todos los campos son obligatorios",
+      });
+    }
+
+    if (nombreLimpio.length < 3) {
+      return res.status(400).json({
+        mensaje:
+          "El nombre del centro debe tener al menos 3 caracteres",
+      });
+    }
+
+    if (
+      !REGEX_NOMBRE.test(nombreLimpio)
+    ) {
+      return res.status(400).json({
+        mensaje:
+          "El nombre del centro solo puede contener letras",
+      });
+    }
+
+    if (
+      institucionLimpia.length < 3
+    ) {
+      return res.status(400).json({
+        mensaje:
+          "La institución debe tener al menos 3 caracteres",
+      });
+    }
+
+    if (
+      !REGEX_NOMBRE.test(
+        institucionLimpia
+      )
+    ) {
+      return res.status(400).json({
+        mensaje:
+          "La institución solo puede contener letras",
+      });
+    }
+
+    if (
+      !REGEX_CORREO.test(correoLimpio)
+    ) {
+      return res.status(400).json({
+        mensaje:
+          "El correo electrónico no es válido",
+      });
+    }
+
+    if (
+      !REGEX_TELEFONO.test(
+        telefonoLimpio
+      )
+    ) {
+      return res.status(400).json({
+        mensaje:
+          "El teléfono debe contener exactamente 10 números",
+      });
+    }
+
+    const [centroActual] =
+      await pool.query(
+        `
+        SELECT id_centro
+        FROM centros_investigacion
+        WHERE id_centro = ?
+        LIMIT 1
+        `,
+        [idCentro]
+      );
+
+    if (centroActual.length === 0) {
+      return res.status(404).json({
+        mensaje: "Centro no encontrado",
+      });
+    }
+
+    const [centrosConMismoNombre] =
+      await pool.query(
+        `
+        SELECT id_centro
+        FROM centros_investigacion
+        WHERE LOWER(nombre) = LOWER(?)
+          AND id_centro <> ?
+        LIMIT 1
+        `,
+        [nombreLimpio, idCentro]
+      );
+
+    if (
+      centrosConMismoNombre.length > 0
+    ) {
+      return res.status(409).json({
+        mensaje:
+          "Ya existe otro centro con ese nombre",
+      });
+    }
+
+    const [centrosConMismoCorreo] =
+      await pool.query(
+        `
+        SELECT id_centro
+        FROM centros_investigacion
+        WHERE LOWER(correo_contacto) = LOWER(?)
+          AND id_centro <> ?
+        LIMIT 1
+        `,
+        [correoLimpio, idCentro]
+      );
+
+    if (
+      centrosConMismoCorreo.length > 0
+    ) {
+      return res.status(409).json({
+        mensaje:
+          "Ya existe otro centro con ese correo",
       });
     }
 
@@ -136,61 +470,31 @@ const actualizarCentro = async (req, res) => {
         nombre = ?,
         institucion = ?,
         correo_contacto = ?,
-        telefono = ?,
-        activo = ?
+        telefono = ?
       WHERE id_centro = ?
       `,
       [
-        nombre.trim(),
-        institucion.trim(),
-        correo_contacto.trim(),
-        telefono.trim(),
-        activo,
-        id,
+        nombreLimpio,
+        institucionLimpia,
+        correoLimpio,
+        telefonoLimpio,
+        idCentro,
       ]
     );
 
-    res.json({
-      mensaje: "Centro actualizado correctamente",
+    return res.json({
+      mensaje:
+        "Centro actualizado correctamente",
     });
   } catch (error) {
-    console.error("Error al actualizar centro:", error);
-
-    res.status(500).json({
-      mensaje: "Error al actualizar centro",
-    });
-  }
-};
-
-/* =========================
-   OBTENER CENTRO POR ID
-========================= */
-const obtenerCentroPorId = async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    const [rows] = await pool.query(
-      `
-      SELECT *
-      FROM centros_investigacion
-      WHERE id_centro = ?
-      LIMIT 1
-      `,
-      [id]
+    console.error(
+      "Error al actualizar centro:",
+      error
     );
 
-    if (rows.length === 0) {
-      return res.status(404).json({
-        mensaje: "Centro no encontrado",
-      });
-    }
-
-    res.json(rows[0]);
-  } catch (error) {
-    console.error(error);
-
-    res.status(500).json({
-      mensaje: "Error al obtener centro",
+    return res.status(500).json({
+      mensaje:
+        "Error al actualizar centro",
     });
   }
 };
@@ -198,27 +502,71 @@ const obtenerCentroPorId = async (req, res) => {
 /* =========================
    ACTIVAR / DESACTIVAR
 ========================= */
-const cambiarEstadoCentro = async (req, res) => {
+const cambiarEstadoCentro = async (
+  req,
+  res
+) => {
   try {
-    const { id } = req.params;
-
-    await pool.query(
-      `
-      UPDATE centros_investigacion
-      SET activo = NOT activo
-      WHERE id_centro = ?
-      `,
-      [id]
+    const idCentro = Number(
+      req.params.id
     );
 
-    res.json({
-      mensaje: "Estado actualizado correctamente",
+    const nuevoEstado = Number(
+      req.body.activo
+    );
+
+    if (
+      !Number.isInteger(idCentro) ||
+      idCentro <= 0
+    ) {
+      return res.status(400).json({
+        mensaje:
+          "El identificador del centro no es válido",
+      });
+    }
+
+    if (
+      nuevoEstado !== 0 &&
+      nuevoEstado !== 1
+    ) {
+      return res.status(400).json({
+        mensaje:
+          "El estado debe ser 0 o 1",
+      });
+    }
+
+    const [resultado] =
+      await pool.query(
+        `
+        UPDATE centros_investigacion
+        SET activo = ?
+        WHERE id_centro = ?
+        `,
+        [nuevoEstado, idCentro]
+      );
+
+    if (resultado.affectedRows === 0) {
+      return res.status(404).json({
+        mensaje: "Centro no encontrado",
+      });
+    }
+
+    return res.json({
+      mensaje:
+        nuevoEstado === 1
+          ? "Centro activado correctamente"
+          : "Centro desactivado correctamente",
+      activo: nuevoEstado,
     });
   } catch (error) {
-    console.error(error);
+    console.error(
+      "Error al cambiar el estado del centro:",
+      error
+    );
 
-    res.status(500).json({
-      mensaje: "Error al actualizar estado",
+    return res.status(500).json({
+      mensaje:
+        "No se pudo cambiar el estado del centro",
     });
   }
 };
