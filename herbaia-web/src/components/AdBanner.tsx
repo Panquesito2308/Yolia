@@ -32,11 +32,7 @@ export default function AdBanner({
   const anuncioCargado =
     useRef(false);
 
-  const esPremium =
-    Number(
-      usuario?.es_premium
-    ) === 1 ||
-    usuario?.es_premium === true;
+const esPremium = Number(usuario?.es_premium) === 1;
 
   const publisherId =
     import.meta.env

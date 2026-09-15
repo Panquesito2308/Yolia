@@ -44,7 +44,7 @@ type InvestigadorLayoutProps = {
 
 type PerfilTopbar = {
   nombre: string;
-  correo: string;
+  email: string;
   avatar: string | null;
 };
 
@@ -236,7 +236,7 @@ export default function InvestigadorLayout({
   const [perfil, setPerfil] =
     useState<PerfilTopbar>({
       nombre: "Investigador",
-      correo:
+      email:
         "investigador@yolia.mx",
       avatar: null,
     });
@@ -302,8 +302,8 @@ export default function InvestigadorLayout({
               data.perfil.nombre ||
               "Investigador",
 
-            correo:
-              data.perfil.correo||
+            email:
+              data.perfil.email||
               "investigador@yolia.mx",
 
             avatar:

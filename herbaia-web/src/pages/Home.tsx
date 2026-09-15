@@ -6,7 +6,6 @@ import {
   Camera,
   CheckCircle2,
   Crown,
-  Database,
   Leaf,
   ScanLine,
   ShieldCheck,
