@@ -66,7 +66,7 @@ workbox: {
     host: true,
 
     allowedHosts: [
-      "duty-spyware-amended-learning.trycloudflare.com",
+      "reliable-dream-production-a4d1.up.railway.app",
     ],
   },
 });
