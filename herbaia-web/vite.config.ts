@@ -39,7 +39,6 @@ export default defineConfig({
             src: "/pwa-512x512.png",
             sizes: "512x512",
             type: "image/png",
-            purpose: "any",
           },
           {
             src: "/pwa-512x512.png",
@@ -50,19 +49,22 @@ export default defineConfig({
         ],
       },
 
-workbox: {
-  globPatterns: [
-    "**/*.{js,css,html,ico,svg,webp}",
-  ],
+      workbox: {
+        globPatterns: [
+          "**/*.{js,css,html,ico,svg,webp}",
+        ],
 
-  cleanupOutdatedCaches: true,
-
-  navigateFallback: "/index.html",
-},
+        cleanupOutdatedCaches: true,
+        navigateFallback: "/index.html",
+      },
     }),
   ],
 
   server: {
+    host: true,
+  },
+
+  preview: {
     host: true,
 
     allowedHosts: [
