@@ -1,5 +1,5 @@
 const pool = require("../config/db");
-const transporter = require("../config/mailer");
+const resend = require("../config/resend"); 
 
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
@@ -1446,15 +1446,11 @@ const subirAvatar = async (
 /**
  * Envía el enlace para restablecer la contraseña.
  */
-const forgotPassword = async (
-  req,
-  res
-) => {
+const forgotPassword = async (req, res) => {
   try {
-    const email =
-      normalizarEmail(
-        req.body?.email
-      );
+    const email = normalizarEmail(
+      req.body?.email
+    );
 
     if (!email) {
       return res
@@ -1465,9 +1461,8 @@ const forgotPassword = async (
         });
     }
 
-    const [rows] =
-      await pool.query(
-        `
+    const [rows] = await pool.query(
+      `
         SELECT
           id_usuario,
           nombre,
@@ -1475,9 +1470,9 @@ const forgotPassword = async (
         FROM usuarios
         WHERE email = ?
         LIMIT 1
-        `,
-        [email]
-      );
+      `,
+      [email]
+    );
 
     if (rows.length === 0) {
       return res
@@ -1490,25 +1485,22 @@ const forgotPassword = async (
 
     const usuario = rows[0];
 
-    const token =
-      crypto
-        .randomBytes(32)
-        .toString("hex");
+    const token = crypto
+      .randomBytes(32)
+      .toString("hex");
 
-    const expiresAt =
-      new Date(
-        Date.now() +
-          15 * 60 * 1000
-      );
+    const expiresAt = new Date(
+      Date.now() + 15 * 60 * 1000
+    );
 
     await pool.query(
       `
-      INSERT INTO password_resets (
-        id_usuario,
-        token,
-        expires_at
-      )
-      VALUES (?, ?, ?)
+        INSERT INTO password_resets (
+          id_usuario,
+          token,
+          expires_at
+        )
+        VALUES (?, ?, ?)
       `,
       [
         usuario.id_usuario,
@@ -1517,11 +1509,9 @@ const forgotPassword = async (
       ]
     );
 
-    const frontendUrl =
-      String(
-        process.env.FRONTEND_URL ||
-          ""
-      ).replace(/\/+$/, "");
+    const frontendUrl = String(
+      process.env.FRONTEND_URL || ""
+    ).replace(/\/+$/, "");
 
     if (!frontendUrl) {
       return res
@@ -1535,63 +1525,111 @@ const forgotPassword = async (
     const resetLink =
       `${frontendUrl}/reset-password/${token}`;
 
-    await transporter.sendMail({
-      from:
-        `"Yolia" <${process.env.EMAIL_USER}>`,
+    const { data, error } =
+      await resend.emails.send({
+        from:
+          "Yolia <onboarding@resend.dev>",
 
-      to:
-        usuario.email,
+        to: [usuario.email],
 
-      subject:
-        "Restablece tu contraseña - Yolia",
+        subject:
+          "Restablece tu contraseña - Yolia",
 
-      html: `
-        <div style="font-family: Arial, sans-serif; color: #214c37;">
-          <h2>Restablecer contraseña</h2>
+        html: `
+          <div
+            style="
+              font-family: Arial, sans-serif;
+              color: #214c37;
+              max-width: 600px;
+              margin: auto;
+              padding: 24px;
+            "
+          >
+            <h2>
+              Restablecer contraseña
+            </h2>
 
-          <p>
-            Hola ${usuario.nombre}, recibimos una solicitud para cambiar
-            tu contraseña de Yolia.
-          </p>
+            <p>
+              Hola ${usuario.nombre},
+              recibimos una solicitud para
+              cambiar tu contraseña de Yolia.
+            </p>
 
-          <p>
-            Haz clic en el siguiente enlace:
-          </p>
+            <p>
+              Haz clic en el siguiente botón:
+            </p>
 
-          <p>
-            <a
-              href="${resetLink}"
+            <p>
+              <a
+                href="${resetLink}"
+                style="
+                  display: inline-block;
+                  background: #2f6f4f;
+                  color: white;
+                  padding: 12px 18px;
+                  border-radius: 8px;
+                  text-decoration: none;
+                  font-weight: bold;
+                "
+              >
+                Restablecer contraseña
+              </a>
+            </p>
+
+            <p>
+              O copia este enlace en tu navegador:
+            </p>
+
+            <p>
+              ${resetLink}
+            </p>
+
+            <p>
+              Este enlace expirará en
+              15 minutos.
+            </p>
+
+            <p>
+              Si no solicitaste este cambio,
+              puedes ignorar este correo.
+            </p>
+
+            <hr
               style="
-                display: inline-block;
-                background: #2f6f4f;
-                color: white;
-                padding: 12px 18px;
-                border-radius: 8px;
-                text-decoration: none;
+                border: none;
+                border-top: 1px solid #ddd;
+                margin-top: 30px;
+              "
+            />
+
+            <p
+              style="
+                color: #777;
+                font-size: 12px;
               "
             >
-              Restablecer contraseña
-            </a>
-          </p>
+              Yolia - Plantas medicinales
+            </p>
+          </div>
+        `,
+      });
 
-          <p>
-            O copia este enlace en tu navegador:
-          </p>
+    if (error) {
+      console.error(
+        "Error de Resend:",
+        error
+      );
 
-          <p>
-            ${resetLink}
-          </p>
+      throw new Error(
+        error.message ||
+          "No fue posible enviar el correo"
+      );
+    }
 
-          <p>
-            Este enlace expirará en 15 minutos.
-          </p>
-
-          <p>
-            Si no solicitaste este cambio, puedes ignorar este correo.
-          </p>
-        </div>
-      `,
-    });
+    console.log(
+      "Correo de recuperación enviado:",
+      data?.id
+    );
 
     return res
       .status(200)
@@ -1613,7 +1651,6 @@ const forgotPassword = async (
       });
   }
 };
-
 /* =====================================================
    RESTABLECER CONTRASEÑA
 ===================================================== */
