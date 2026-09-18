@@ -69,6 +69,8 @@ export default defineConfig({
 
     allowedHosts: [
       "reliable-dream-production-a4d1.up.railway.app",
-    ],
+       "yolia.net",
+    "www.yolia.net",
+  ],
   },
 });
