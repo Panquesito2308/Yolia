@@ -1,0 +1,70 @@
+# Dependencias de cualquier proyecto
+**/node_modules/
+
+# Los otros proyectos del monorepo NO son necesarios para compilar mobile
+herbaia-web/
+herbaia-api/
+
+# Herramientas/cachés del root
+.kilo/
+.vscode/
+.idea/
+
+# Expo
+**/.expo/
+**/.expo-shared/
+
+# Salidas de compilación
+**/dist/
+**/web-build/
+**/build/
+**/android/
+**/ios/
+
+# Inspecciones de EAS
+**/eas-inspect/
+**/eas-inspect-verbose/
+
+# Logs
+**/*.log
+**/npm-debug.log*
+**/yarn-debug.log*
+**/yarn-error.log*
+
+# Cachés
+**/.cache/
+**/coverage/
+
+# Sistema
+**/.DS_Store
+**/Thumbs.db
+
+# Temporales
+**/*.tmp
+**/*.temp
+
+# API duplicada/dentro del proyecto móvil
+herbaia-mobile/yolia-api/
+
+# Dependencias mobile explícitamente
+herbaia-mobile/node_modules/
+
+# Archivos locales Expo
+herbaia-mobile/.expo/
+herbaia-mobile/.idea/
+herbaia-mobile/.vscode/
+
+# Inspecciones EAS
+herbaia-mobile/eas-inspect/
+herbaia-mobile/eas-inspect-verbose/
+
+# Git - no enviar historial al build
+.git/
+**/.git/
+
+# Archivos generados por EAS Inspect
+**/eas-archive/
+
+# EAS
+herbaia-mobile/eas-archive/
+herbaia-mobile/eas-archive
