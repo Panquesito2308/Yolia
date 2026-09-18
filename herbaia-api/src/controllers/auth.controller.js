@@ -1528,7 +1528,7 @@ const forgotPassword = async (req, res) => {
     const { data, error } =
       await resend.emails.send({
         from:
-          "Yolia <onboarding@resend.dev>",
+      "Yolia <no-reply@yolia.net>",
 
         to: [usuario.email],
 
