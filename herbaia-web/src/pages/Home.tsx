@@ -519,7 +519,8 @@ export default function Home() {
           PRIMER ANUNCIO
       ================================================= */}
 
-      <AdBanner className="home-ad-banner" />
+      <AdBanner className="home-ad-banner" /><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5723112193325409"
+     crossorigin="anonymous"></script>
 
       {/* =================================================
           PLANTAS DESTACADAS

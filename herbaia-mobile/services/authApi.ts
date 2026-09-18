@@ -16,7 +16,12 @@ export interface Usuario {
   telefono?: string | null;
   avatar?: string | null;
 
-  rol: 'usuario' | 'admin' | 'investigador' | string;
+  rol:
+    | 'usuario'
+    | 'admin'
+    | 'investigador'
+    | string;
+
   estado?: string | null;
 
   es_premium: boolean;
@@ -150,7 +155,37 @@ async function leerJson(
 
 /*
 |--------------------------------------------------------------------------
-| LOGIN
+| VALIDAR RESPUESTA DE AUTENTICACIÓN
+|--------------------------------------------------------------------------
+*/
+
+function obtenerDatosSesion(
+  datos: RespuestaAuth
+): {
+  usuario: Usuario;
+  token: string;
+} {
+  if (
+    !datos.token ||
+    !datos.usuario
+  ) {
+    throw new Error(
+      'La respuesta del servidor no contiene los datos de sesión.'
+    );
+  }
+
+  return {
+    token: datos.token,
+    usuario:
+      normalizarUsuario(
+        datos.usuario
+      ),
+  };
+}
+
+/*
+|--------------------------------------------------------------------------
+| LOGIN NORMAL
 |--------------------------------------------------------------------------
 */
 
@@ -185,23 +220,47 @@ export async function iniciarSesion(
   const datos: RespuestaAuth =
     await leerJson(respuesta);
 
-  if (
-    !datos.token ||
-    !datos.usuario
-  ) {
+  return obtenerDatosSesion(datos);
+}
+
+/*
+|--------------------------------------------------------------------------
+| LOGIN CON GOOGLE
+|--------------------------------------------------------------------------
+*/
+
+export async function iniciarSesionGoogle(
+  credential: string
+): Promise<{
+  usuario: Usuario;
+  token: string;
+}> {
+  if (!credential) {
     throw new Error(
-      'La respuesta del servidor no contiene los datos de sesión.'
+      'Google no devolvió una credencial válida.'
     );
   }
 
-  return {
-    token: datos.token,
+  const respuesta = await fetch(
+    `${API_URL}/api/auth/google`,
+    {
+      method: 'POST',
 
-    usuario:
-      normalizarUsuario(
-        datos.usuario
-      ),
-  };
+      headers: {
+        'Content-Type':
+          'application/json',
+      },
+
+      body: JSON.stringify({
+        credential,
+      }),
+    }
+  );
+
+  const datos: RespuestaAuth =
+    await leerJson(respuesta);
+
+  return obtenerDatosSesion(datos);
 }
 
 /*
@@ -218,12 +277,6 @@ export async function registrarUsuario(
   usuario: Usuario;
   token: string;
 }> {
-  /*
-  |--------------------------------------------------------------------------
-  | CREAR CUENTA
-  |--------------------------------------------------------------------------
-  */
-
   const respuesta = await fetch(
     `${API_URL}/api/auth/register`,
     {
@@ -254,10 +307,6 @@ export async function registrarUsuario(
   |--------------------------------------------------------------------------
   | AUTO LOGIN
   |--------------------------------------------------------------------------
-  |
-  | El backend de registro no devuelve JWT.
-  | Después de registrar hacemos login automáticamente.
-  |
   */
 
   return iniciarSesion(
@@ -289,13 +338,6 @@ export async function obtenerSesion(
 
   const datos =
     await leerJson(respuesta);
-
-  /*
-  |--------------------------------------------------------------------------
-  | El backend puede responder directamente el usuario
-  | o dentro de { usuario }
-  |--------------------------------------------------------------------------
-  */
 
   const usuario =
     datos.usuario || datos;
@@ -493,13 +535,6 @@ export async function restablecerPasswordApi(
 export async function cerrarSesionApi(
   token: string
 ): Promise<void> {
-  /*
-  |--------------------------------------------------------------------------
-  | Tu backend actualmente no necesita una sesión almacenada en servidor.
-  | Intentamos llamar logout solamente si existe la ruta.
-  |--------------------------------------------------------------------------
-  */
-
   try {
     await fetch(
       `${API_URL}/api/auth/logout`,

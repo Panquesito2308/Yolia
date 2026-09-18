@@ -840,6 +840,78 @@ export default function PlantDetail() {
 
           {/*
           |--------------------------------------------------------------------------
+          | BOTÓN FAVORITOS
+          |--------------------------------------------------------------------------
+          */}
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => void cambiarFavorito()}
+            disabled={guardando}
+            style={{
+              marginTop: 22,
+              backgroundColor: esFavorita ? '#FFF1F2' : '#166534',
+              borderWidth: 1,
+              borderColor: esFavorita ? '#FECDD3' : '#166534',
+              borderRadius: 18,
+              paddingVertical: 16,
+              paddingHorizontal: 20,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: guardando ? 0.65 : 1,
+              shadowColor: esFavorita ? '#EF4444' : '#166534',
+              shadowOpacity: 0.12,
+              shadowRadius: 10,
+              shadowOffset: {
+                width: 0,
+                height: 4,
+              },
+              elevation: 3,
+            }}
+          >
+            {guardando ? (
+              <>
+                <ActivityIndicator
+                  size="small"
+                  color={esFavorita ? '#E11D48' : '#FFFFFF'}
+                />
+                <Text
+                  style={{
+                    marginLeft: 10,
+                    color: esFavorita ? '#E11D48' : '#FFFFFF',
+                    fontSize: 16,
+                    fontWeight: '800',
+                  }}
+                >
+                  Actualizando...
+                </Text>
+              </>
+            ) : (
+              <>
+                <Ionicons
+                  name={esFavorita ? 'heart' : 'heart-outline'}
+                  size={22}
+                  color={esFavorita ? '#E11D48' : '#FFFFFF'}
+                />
+                <Text
+                  style={{
+                    marginLeft: 10,
+                    color: esFavorita ? '#E11D48' : '#FFFFFF',
+                    fontSize: 16,
+                    fontWeight: '800',
+                  }}
+                >
+                  {esFavorita
+                    ? 'Quitar de favoritos'
+                    : 'Agregar a favoritos'}
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+
+          {/*
+          |--------------------------------------------------------------------------
           | INFORMACIÓN BOTÁNICA
           |--------------------------------------------------------------------------
           */}

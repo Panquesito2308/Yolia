@@ -1,353 +1,401 @@
-import { API_URL } from '@/services/apiUrl';
-import { useAuth } from '@/store/authStore';
-import { useFavorites } from '@/store/favoritesStore';
+import {
+  login,
+  register,
+  useAuth,
+} from '@/store/authStore';
+
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+
+import {
+  Redirect,
+  useRouter,
+} from 'expo-router';
+
+import {
+  type ComponentProps,
+  useState,
+} from 'react';
 
 import {
   ActivityIndicator,
-  Alert,
-  FlatList,
-  Image,
-  RefreshControl,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 
-const IMAGEN_PREDETERMINADA =
-  'https://images.unsplash.com/photo-1512428813834-c702c7702b78?w=800';
-
 /*
 |--------------------------------------------------------------------------
-| OBTENER IMAGEN
+| LOGIN
 |--------------------------------------------------------------------------
 */
 
-function obtenerImagenPlanta(imagen?: string | null) {
-  if (!imagen) {
-    return IMAGEN_PREDETERMINADA;
-  }
-
-  if (
-    imagen.startsWith('http://') ||
-    imagen.startsWith('https://')
-  ) {
-    return imagen;
-  }
-
-  return `${API_URL}/uploads/${imagen}`;
-}
-
-/*
-|--------------------------------------------------------------------------
-| FAVORITOS
-|--------------------------------------------------------------------------
-*/
-
-export default function FavoritesScreen() {
+export default function LoginScreen() {
   const router = useRouter();
 
-  const { user, token, ready } = useAuth();
-
   const {
-    favorites,
-    loaded,
-    toggleFavorite,
-    refresh,
-  } = useFavorites();
-
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState('');
+    user,
+    ready,
+  } = useAuth();
 
   /*
   |--------------------------------------------------------------------------
-  | CARGAR FAVORITOS
+  | MODO
   |--------------------------------------------------------------------------
   */
 
-  const cargarFavoritos = useCallback(async () => {
-    // Invitado: no hacemos petición a /api/favoritos
-    if (!token) {
-      setError('');
+  const [mode, setMode] =
+    useState<'login' | 'register'>(
+      'login'
+    );
+
+  /*
+  |--------------------------------------------------------------------------
+  | CAMPOS
+  |--------------------------------------------------------------------------
+  */
+
+  const [nombre, setNombre] =
+    useState('');
+
+  const [correo, setCorreo] =
+    useState('');
+
+  const [
+    password,
+    setPassword,
+  ] = useState('');
+
+  const [
+    confirmarPassword,
+    setConfirmarPassword,
+  ] = useState('');
+
+  /*
+  |--------------------------------------------------------------------------
+  | UI
+  |--------------------------------------------------------------------------
+  */
+
+  const [loading, setLoading] =
+    useState(false);
+
+  const [error, setError] =
+    useState('');
+
+  const [
+    mostrarPassword,
+    setMostrarPassword,
+  ] = useState(false);
+
+  const [
+    mostrarConfirmacion,
+    setMostrarConfirmacion,
+  ] = useState(false);
+
+  /*
+  |--------------------------------------------------------------------------
+  | USUARIO YA AUTENTICADO
+  |--------------------------------------------------------------------------
+  */
+
+  if (ready && user) {
+    return (
+      <Redirect href="/(tabs)" />
+    );
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | VALIDAR CORREO
+  |--------------------------------------------------------------------------
+  */
+
+  function correoValido(
+    email: string
+  ) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
+      email
+    );
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | LOGIN / REGISTRO
+  |--------------------------------------------------------------------------
+  */
+
+  async function onSubmit() {
+    if (loading) {
       return;
     }
 
+    const email =
+      correo
+        .trim()
+        .toLowerCase();
+
+    const pass =
+      password.trim();
+
+    const name =
+      nombre.trim();
+
+    const confirmacion =
+      confirmarPassword.trim();
+
+    setError('');
+
+    /*
+    |--------------------------------------------------------------------------
+    | VALIDACIONES
+    |--------------------------------------------------------------------------
+    */
+
+    if (!email) {
+      setError(
+        'Escribe tu correo electrónico.'
+      );
+
+      return;
+    }
+
+    if (!correoValido(email)) {
+      setError(
+        'Escribe un correo electrónico válido.'
+      );
+
+      return;
+    }
+
+    if (!pass) {
+      setError(
+        'Escribe tu contraseña.'
+      );
+
+      return;
+    }
+
+    if (pass.length < 8) {
+      setError(
+        'La contraseña debe tener al menos 8 caracteres.'
+      );
+
+      return;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | VALIDACIONES DE REGISTRO
+    |--------------------------------------------------------------------------
+    */
+
+    if (mode === 'register') {
+      if (name.length < 2) {
+        setError(
+          'Escribe tu nombre.'
+        );
+
+        return;
+      }
+
+      if (!confirmacion) {
+        setError(
+          'Confirma tu contraseña.'
+        );
+
+        return;
+      }
+
+      if (
+        pass !== confirmacion
+      ) {
+        setError(
+          'Las contraseñas no coinciden.'
+        );
+
+        return;
+      }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | PETICIÓN
+    |--------------------------------------------------------------------------
+    */
+
     try {
-      setError('');
-      await refresh();
+      setLoading(true);
+
+      if (
+        mode === 'register'
+      ) {
+        await register(
+          name,
+          email,
+          pass
+        );
+      } else {
+        await login(
+          email,
+          pass
+        );
+      }
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : 'No se pudieron cargar los favoritos'
+          : mode === 'login'
+            ? 'No se pudo iniciar sesión.'
+            : 'No se pudo crear la cuenta.'
       );
-    }
-  }, [refresh, token]);
-
-  /*
-  |--------------------------------------------------------------------------
-  | RECARGAR AL ENTRAR
-  |--------------------------------------------------------------------------
-  */
-
-  useFocusEffect(
-    useCallback(() => {
-      if (ready && token) {
-        cargarFavoritos();
-      }
-    }, [ready, token, cargarFavoritos])
-  );
-
-  /*
-  |--------------------------------------------------------------------------
-  | PULL TO REFRESH
-  |--------------------------------------------------------------------------
-  */
-
-  async function actualizar() {
-    if (!token) {
-      return;
-    }
-
-    try {
-      setRefreshing(true);
-      await cargarFavoritos();
     } finally {
-      setRefreshing(false);
+      setLoading(false);
     }
   }
 
   /*
   |--------------------------------------------------------------------------
-  | ELIMINAR FAVORITO
+  | CAMBIAR LOGIN / REGISTRO
   |--------------------------------------------------------------------------
   */
 
-  async function eliminarFavorito(
-    item: (typeof favorites)[number]
-  ) {
-    if (!token) {
-      return;
-    }
+  function cambiarModo() {
+    setError('');
 
-    try {
-      await toggleFavorite(item);
-    } catch (err) {
-      Alert.alert(
-        'No se pudo eliminar',
-        err instanceof Error
-          ? err.message
-          : 'Ocurrió un error al eliminar el favorito'
-      );
-    }
-  }
+    setNombre('');
+    setPassword('');
+    setConfirmarPassword('');
 
-  /*
-  |--------------------------------------------------------------------------
-  | CARGANDO SESIÓN
-  |--------------------------------------------------------------------------
-  */
+    setMostrarPassword(false);
+    setMostrarConfirmacion(false);
 
-  if (!ready) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: '#F9FAFB',
-          justifyContent: 'center',
-          alignItems: 'center',
-        }}
-      >
-        <ActivityIndicator
-          size="large"
-          color="#166534"
-        />
-      </View>
+    setMode(
+      (modoActual) =>
+        modoActual === 'login'
+          ? 'register'
+          : 'login'
     );
   }
 
   /*
   |--------------------------------------------------------------------------
-  | INVITADO
-  |--------------------------------------------------------------------------
-  */
-
-  if (!user || !token) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: '#F9FAFB',
-          paddingTop: 60,
-          paddingHorizontal: 24,
-        }}
-      >
-        {/* TÍTULO */}
-
-        <View>
-          <Text
-            style={{
-              fontSize: 32,
-              fontWeight: '900',
-              color: '#111827',
-            }}
-          >
-            Favoritos
-          </Text>
-
-          <Text
-            style={{
-              color: '#6B7280',
-              marginTop: 6,
-              fontSize: 15,
-            }}
-          >
-            Tus plantas medicinales guardadas
-          </Text>
-        </View>
-
-        {/* CONTENIDO INVITADO */}
-
-        <View
-          style={{
-            flex: 1,
-            justifyContent: 'center',
-            alignItems: 'center',
-            paddingBottom: 100,
-          }}
-        >
-          <View
-            style={{
-              width: 130,
-              height: 130,
-              borderRadius: 65,
-              backgroundColor: '#DCFCE7',
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}
-          >
-            <View
-              style={{
-                width: 90,
-                height: 90,
-                borderRadius: 45,
-                backgroundColor: '#BBF7D0',
-                justifyContent: 'center',
-                alignItems: 'center',
-              }}
-            >
-              <Ionicons
-                name="heart-outline"
-                size={50}
-                color="#166534"
-              />
-            </View>
-          </View>
-
-          <Text
-            style={{
-              marginTop: 28,
-              fontSize: 23,
-              fontWeight: '900',
-              color: '#111827',
-              textAlign: 'center',
-            }}
-          >
-            Guarda tus plantas favoritas
-          </Text>
-
-          <Text
-            style={{
-              marginTop: 10,
-              fontSize: 15,
-              color: '#6B7280',
-              textAlign: 'center',
-              lineHeight: 23,
-              maxWidth: 320,
-            }}
-          >
-            Inicia sesión para guardar tus plantas
-            medicinales favoritas y consultarlas cuando
-            quieras.
-          </Text>
-
-          {/* INICIAR SESIÓN */}
-
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => router.push('/login')}
-            style={{
-              marginTop: 28,
-              width: '100%',
-              maxWidth: 320,
-              height: 54,
-              borderRadius: 18,
-              backgroundColor: '#166534',
-              flexDirection: 'row',
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}
-          >
-            <Ionicons
-              name="log-in-outline"
-              size={21}
-              color="#FFFFFF"
-            />
-
-            <Text
-              style={{
-                color: '#FFFFFF',
-                fontSize: 16,
-                fontWeight: '800',
-                marginLeft: 8,
-              }}
-            >
-              Iniciar sesión
-            </Text>
-          </TouchableOpacity>
-
-          {/* TEXTO SECUNDARIO */}
-
-          <Text
-            style={{
-              marginTop: 18,
-              color: '#9CA3AF',
-              fontSize: 13,
-              textAlign: 'center',
-            }}
-          >
-            Puedes seguir explorando Yolia sin iniciar
-            sesión.
-          </Text>
-        </View>
-      </View>
-    );
-  }
-
-  /*
-  |--------------------------------------------------------------------------
-  | USUARIO AUTENTICADO
+  | RENDER
   |--------------------------------------------------------------------------
   */
 
   return (
-    <View
+    <KeyboardAvoidingView
       style={{
         flex: 1,
-        backgroundColor: '#F9FAFB',
-        paddingTop: 60,
-        paddingHorizontal: 20,
+        backgroundColor:
+          '#F4F6F8',
       }}
+      behavior={
+        Platform.OS === 'ios'
+          ? 'padding'
+          : undefined
+      }
     >
-      {/* ENCABEZADO */}
-
-      <View
-        style={{
-          marginBottom: 24,
+      <ScrollView
+        contentContainerStyle={{
+          flexGrow: 1,
+          padding: 24,
+          justifyContent:
+            'center',
         }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={
+          false
+        }
       >
+
+        {/*
+        |--------------------------------------------------------------------------
+        | REGRESAR
+        |--------------------------------------------------------------------------
+        */}
+
+        <TouchableOpacity
+          onPress={() =>
+            router.back()
+          }
+          disabled={loading}
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+
+            backgroundColor:
+              '#FFFFFF',
+
+            justifyContent:
+              'center',
+
+            alignItems:
+              'center',
+
+            marginBottom: 28,
+
+            shadowColor:
+              '#000000',
+
+            shadowOpacity:
+              0.05,
+
+            shadowRadius: 8,
+
+            elevation: 2,
+          }}
+        >
+          <Ionicons
+            name="arrow-back"
+            size={22}
+            color="#166534"
+          />
+        </TouchableOpacity>
+
+        {/*
+        |--------------------------------------------------------------------------
+        | LOGO
+        |--------------------------------------------------------------------------
+        */}
+
+        <View
+          style={{
+            width: 72,
+            height: 72,
+
+            borderRadius: 24,
+
+            backgroundColor:
+              '#166534',
+
+            alignItems:
+              'center',
+
+            justifyContent:
+              'center',
+
+            marginBottom: 18,
+          }}
+        >
+          <Ionicons
+            name="leaf"
+            size={34}
+            color="#FFFFFF"
+          />
+        </View>
+
+        {/*
+        |--------------------------------------------------------------------------
+        | TÍTULO
+        |--------------------------------------------------------------------------
+        */}
+
         <Text
           style={{
             fontSize: 32,
@@ -355,314 +403,562 @@ export default function FavoritesScreen() {
             color: '#111827',
           }}
         >
-          Favoritos
+          Yolia
         </Text>
 
         <Text
           style={{
+            marginTop: 8,
             color: '#6B7280',
-            marginTop: 6,
-            fontSize: 15,
+            fontSize: 16,
+            lineHeight: 24,
           }}
         >
-          Tus plantas medicinales guardadas
+          {mode === 'login'
+            ? 'Inicia sesión para guardar tus plantas favoritas y acceder a tus funciones personales.'
+            : 'Crea una cuenta para disfrutar de todas las funciones de Yolia.'}
         </Text>
-      </View>
 
-      {/* CARGANDO */}
-
-      {!loaded && !error ? (
-        <View
-          style={{
-            flex: 1,
-            justifyContent: 'center',
-            alignItems: 'center',
-          }}
-        >
-          <ActivityIndicator
-            size="large"
-            color="#166534"
-          />
-
-          <Text
-            style={{
-              marginTop: 12,
-              color: '#6B7280',
-            }}
-          >
-            Cargando favoritos...
-          </Text>
-        </View>
-      ) : error ? (
-        /*
+        {/*
         |--------------------------------------------------------------------------
-        | ERROR
+        | TARJETA
         |--------------------------------------------------------------------------
-        */
+        */}
 
         <View
           style={{
-            flex: 1,
-            justifyContent: 'center',
-            alignItems: 'center',
-            paddingHorizontal: 20,
+            marginTop: 28,
+
+            backgroundColor:
+              '#FFFFFF',
+
+            borderRadius: 28,
+
+            padding: 20,
+
+            shadowColor:
+              '#000000',
+
+            shadowOpacity:
+              0.06,
+
+            shadowRadius: 16,
+
+            shadowOffset: {
+              width: 0,
+              height: 5,
+            },
+
+            elevation: 4,
           }}
         >
-          <Ionicons
-            name="cloud-offline-outline"
-            size={70}
-            color="#D1D5DB"
+
+          {/*
+          |--------------------------------------------------------------------------
+          | NOMBRE
+          |--------------------------------------------------------------------------
+          */}
+
+          {mode ===
+            'register' && (
+            <Field
+              icon="person-outline"
+              placeholder="Nombre completo"
+              value={nombre}
+              onChangeText={
+                setNombre
+              }
+              autoCapitalize="words"
+              editable={!loading}
+              returnKeyType="next"
+            />
+          )}
+
+          {/*
+          |--------------------------------------------------------------------------
+          | CORREO
+          |--------------------------------------------------------------------------
+          */}
+
+          <Field
+            icon="mail-outline"
+            placeholder="Correo electrónico"
+            value={correo}
+            onChangeText={
+              setCorreo
+            }
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="email-address"
+            editable={!loading}
+            returnKeyType="next"
           />
 
-          <Text
-            style={{
-              marginTop: 18,
-              color: '#B91C1C',
-              fontSize: 17,
-              fontWeight: '700',
-              textAlign: 'center',
-            }}
-          >
-            No se pudieron cargar los favoritos
-          </Text>
+          {/*
+          |--------------------------------------------------------------------------
+          | CONTRASEÑA
+          |--------------------------------------------------------------------------
+          */}
 
-          <Text
-            style={{
-              color: '#6B7280',
-              marginTop: 8,
-              textAlign: 'center',
-            }}
-          >
-            {error}
-          </Text>
+          <PasswordField
+            placeholder="Contraseña"
+            value={password}
+            onChangeText={
+              setPassword
+            }
+            visible={
+              mostrarPassword
+            }
+            onToggle={() =>
+              setMostrarPassword(
+                (actual) =>
+                  !actual
+              )
+            }
+            editable={!loading}
+            onSubmitEditing={
+              mode === 'login'
+                ? onSubmit
+                : undefined
+            }
+          />
+
+          {/*
+          |--------------------------------------------------------------------------
+          | CONFIRMAR CONTRASEÑA
+          |--------------------------------------------------------------------------
+          */}
+
+          {mode ===
+            'register' && (
+            <PasswordField
+              placeholder="Confirmar contraseña"
+              value={
+                confirmarPassword
+              }
+              onChangeText={
+                setConfirmarPassword
+              }
+              visible={
+                mostrarConfirmacion
+              }
+              onToggle={() =>
+                setMostrarConfirmacion(
+                  (actual) =>
+                    !actual
+                )
+              }
+              editable={
+                !loading
+              }
+              onSubmitEditing={
+                onSubmit
+              }
+            />
+          )}
+
+          {/*
+          |--------------------------------------------------------------------------
+          | OLVIDASTE CONTRASEÑA
+          |--------------------------------------------------------------------------
+          */}
+
+          {mode === 'login' ? (
+            <TouchableOpacity
+              disabled={loading}
+              onPress={() => {
+                setError(
+                  'La recuperación de contraseña se configurará a continuación.'
+                );
+              }}
+              style={{
+                alignSelf:
+                  'flex-end',
+
+                marginBottom: 18,
+
+                marginTop: 2,
+              }}
+            >
+              <Text
+                style={{
+                  color:
+                    '#166534',
+
+                  fontWeight:
+                    '700',
+
+                  fontSize: 14,
+                }}
+              >
+                ¿Olvidaste tu contraseña?
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+
+          {/*
+          |--------------------------------------------------------------------------
+          | ERROR
+          |--------------------------------------------------------------------------
+          */}
+
+          {error ? (
+            <View
+              style={{
+                backgroundColor:
+                  '#FEF2F2',
+
+                borderRadius: 14,
+
+                paddingHorizontal:
+                  14,
+
+                paddingVertical:
+                  12,
+
+                marginBottom: 14,
+
+                flexDirection:
+                  'row',
+
+                alignItems:
+                  'flex-start',
+              }}
+            >
+              <Ionicons
+                name="alert-circle-outline"
+                size={20}
+                color="#B91C1C"
+              />
+
+              <Text
+                style={{
+                  color:
+                    '#B91C1C',
+
+                  marginLeft: 8,
+
+                  fontWeight:
+                    '600',
+
+                  flex: 1,
+
+                  lineHeight: 20,
+                }}
+              >
+                {error}
+              </Text>
+            </View>
+          ) : null}
+
+          {/*
+          |--------------------------------------------------------------------------
+          | BOTÓN PRINCIPAL
+          |--------------------------------------------------------------------------
+          */}
 
           <TouchableOpacity
-            onPress={cargarFavoritos}
+            activeOpacity={0.85}
+            onPress={() =>
+              void onSubmit()
+            }
+            disabled={loading}
             style={{
-              marginTop: 20,
-              backgroundColor: '#166534',
-              paddingHorizontal: 20,
-              paddingVertical: 12,
-              borderRadius: 16,
+              backgroundColor:
+                '#166534',
+
+              borderRadius: 18,
+
+              paddingVertical: 16,
+
+              alignItems:
+                'center',
+
+              justifyContent:
+                'center',
+
+              minHeight: 54,
+
+              opacity:
+                loading
+                  ? 0.7
+                  : 1,
+            }}
+          >
+            {loading ? (
+              <ActivityIndicator
+                color="#FFFFFF"
+              />
+            ) : (
+              <Text
+                style={{
+                  color:
+                    '#FFFFFF',
+
+                  fontWeight:
+                    '800',
+
+                  fontSize: 16,
+                }}
+              >
+                {mode ===
+                'login'
+                  ? 'Iniciar sesión'
+                  : 'Crear cuenta'}
+              </Text>
+            )}
+          </TouchableOpacity>
+
+          {/*
+          |--------------------------------------------------------------------------
+          | CAMBIAR MODO
+          |--------------------------------------------------------------------------
+          */}
+
+          <TouchableOpacity
+            onPress={
+              cambiarModo
+            }
+            disabled={loading}
+            style={{
+              marginTop: 18,
+
+              alignItems:
+                'center',
+
+              paddingVertical: 4,
             }}
           >
             <Text
               style={{
-                color: '#FFFFFF',
-                fontWeight: 'bold',
+                color:
+                  '#166534',
+
+                fontWeight:
+                  '700',
+
+                textAlign:
+                  'center',
               }}
             >
-              Reintentar
+              {mode === 'login'
+                ? '¿No tienes cuenta? Regístrate'
+                : '¿Ya tienes cuenta? Inicia sesión'}
             </Text>
           </TouchableOpacity>
         </View>
-      ) : (
-        /*
-        |--------------------------------------------------------------------------
-        | LISTA DE FAVORITOS
-        |--------------------------------------------------------------------------
-        */
 
-        <FlatList
-          data={favorites}
-          keyExtractor={(item) =>
-            String(item.id_planta)
+        {/*
+        |--------------------------------------------------------------------------
+        | INVITADO
+        |--------------------------------------------------------------------------
+        */}
+
+        <TouchableOpacity
+          onPress={() =>
+            router.replace(
+              '/(tabs)'
+            )
           }
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            flexGrow: 1,
-            paddingBottom: 120,
+          disabled={loading}
+          style={{
+            marginTop: 22,
+            alignItems: 'center',
+            paddingVertical: 10,
           }}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={actualizar}
-              colors={['#166534']}
-              tintColor="#166534"
-            />
+        >
+          <Text
+            style={{
+              color: '#6B7280',
+              fontSize: 14,
+            }}
+          >
+            ¿Quieres explorar primero?
+          </Text>
+
+          <Text
+            style={{
+              color: '#166534',
+              fontWeight: '800',
+              marginTop: 3,
+              fontSize: 15,
+            }}
+          >
+            Continuar como invitado
+          </Text>
+        </TouchableOpacity>
+
+        {/*
+        |--------------------------------------------------------------------------
+        | LEGALES
+        |--------------------------------------------------------------------------
+        */}
+
+        <Text
+          style={{
+            marginTop: 16,
+
+            color: '#9CA3AF',
+
+            textAlign: 'center',
+
+            lineHeight: 19,
+
+            fontSize: 12,
+
+            paddingHorizontal: 15,
+          }}
+        >
+          Al utilizar Yolia aceptas
+          nuestros términos de uso y
+          aviso de privacidad.
+        </Text>
+
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+/*
+|--------------------------------------------------------------------------
+| CAMPO NORMAL
+|--------------------------------------------------------------------------
+*/
+
+function Field({
+  icon,
+  ...props
+}: {
+  icon:
+    keyof typeof Ionicons.glyphMap;
+} & ComponentProps<
+  typeof TextInput
+>) {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+
+        alignItems: 'center',
+
+        backgroundColor:
+          '#F3F4F6',
+
+        borderRadius: 16,
+
+        paddingHorizontal: 14,
+
+        marginBottom: 12,
+
+        minHeight: 54,
+      }}
+    >
+      <Ionicons
+        name={icon}
+        size={19}
+        color="#6B7280"
+      />
+
+      <TextInput
+        placeholderTextColor="#9CA3AF"
+        style={{
+          flex: 1,
+
+          paddingVertical: 14,
+
+          paddingLeft: 10,
+
+          fontSize: 16,
+
+          color: '#111827',
+        }}
+        {...props}
+      />
+    </View>
+  );
+}
+
+/*
+|--------------------------------------------------------------------------
+| CAMPO CONTRASEÑA
+|--------------------------------------------------------------------------
+*/
+
+function PasswordField({
+  visible,
+  onToggle,
+  ...props
+}: {
+  visible: boolean;
+  onToggle: () => void;
+} & ComponentProps<
+  typeof TextInput
+>) {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+
+        alignItems: 'center',
+
+        backgroundColor:
+          '#F3F4F6',
+
+        borderRadius: 16,
+
+        paddingHorizontal: 14,
+
+        marginBottom: 12,
+
+        minHeight: 54,
+      }}
+    >
+      <Ionicons
+        name="lock-closed-outline"
+        size={19}
+        color="#6B7280"
+      />
+
+      <TextInput
+        placeholderTextColor="#9CA3AF"
+
+        secureTextEntry={
+          !visible
+        }
+
+        autoCapitalize="none"
+
+        autoCorrect={false}
+
+        style={{
+          flex: 1,
+
+          paddingVertical: 14,
+
+          paddingHorizontal: 10,
+
+          fontSize: 16,
+
+          color: '#111827',
+        }}
+
+        {...props}
+      />
+
+      <TouchableOpacity
+        onPress={onToggle}
+        hitSlop={10}
+      >
+        <Ionicons
+          name={
+            visible
+              ? 'eye-off-outline'
+              : 'eye-outline'
           }
-
-          /*
-          |--------------------------------------------------------------------------
-          | SIN FAVORITOS
-          |--------------------------------------------------------------------------
-          */
-
-          ListEmptyComponent={
-            <View
-              style={{
-                flex: 1,
-                justifyContent: 'center',
-                alignItems: 'center',
-                paddingBottom: 80,
-              }}
-            >
-              <View
-                style={{
-                  width: 120,
-                  height: 120,
-                  borderRadius: 60,
-                  backgroundColor: '#FEE2E2',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                }}
-              >
-                <Ionicons
-                  name="heart-outline"
-                  size={62}
-                  color="#EF4444"
-                />
-              </View>
-
-              <Text
-                style={{
-                  marginTop: 22,
-                  fontSize: 20,
-                  fontWeight: '800',
-                  color: '#111827',
-                }}
-              >
-                No hay favoritos
-              </Text>
-
-              <Text
-                style={{
-                  marginTop: 8,
-                  fontSize: 15,
-                  color: '#6B7280',
-                  textAlign: 'center',
-                  lineHeight: 22,
-                }}
-              >
-                Guarda las plantas que quieras consultar
-                más tarde.
-              </Text>
-            </View>
-          }
-
-          /*
-          |--------------------------------------------------------------------------
-          | TARJETA
-          |--------------------------------------------------------------------------
-          */
-
-          renderItem={({ item }) => (
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() =>
-                router.push({
-                  pathname: '/plant/[id]',
-                  params: {
-                    id: String(item.id_planta),
-                  },
-                })
-              }
-              style={{
-                backgroundColor: '#FFFFFF',
-                borderRadius: 24,
-                marginBottom: 18,
-                overflow: 'hidden',
-
-                elevation: 3,
-
-                shadowColor: '#000000',
-                shadowOpacity: 0.06,
-                shadowRadius: 10,
-
-                shadowOffset: {
-                  width: 0,
-                  height: 4,
-                },
-              }}
-            >
-              {/* IMAGEN */}
-
-              <Image
-                source={{
-                  uri: obtenerImagenPlanta(
-                    item.imagen_principal
-                  ),
-                }}
-                style={{
-                  width: '100%',
-                  height: 180,
-                }}
-              />
-
-              {/* QUITAR FAVORITO */}
-
-              <TouchableOpacity
-                onPress={() =>
-                  eliminarFavorito(item)
-                }
-                style={{
-                  position: 'absolute',
-                  top: 14,
-                  right: 14,
-
-                  width: 42,
-                  height: 42,
-
-                  borderRadius: 21,
-
-                  backgroundColor: '#FFFFFF',
-
-                  justifyContent: 'center',
-                  alignItems: 'center',
-
-                  elevation: 4,
-                }}
-              >
-                <Ionicons
-                  name="heart"
-                  size={22}
-                  color="#EF4444"
-                />
-              </TouchableOpacity>
-
-              {/* INFORMACIÓN */}
-
-              <View
-                style={{
-                  padding: 18,
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 22,
-                    fontWeight: 'bold',
-                    color: '#111827',
-                  }}
-                >
-                  {item.nombre_comun}
-                </Text>
-
-                <Text
-                  style={{
-                    marginTop: 4,
-                    color: '#166534',
-                    fontStyle: 'italic',
-                  }}
-                >
-                  {item.nombre_cientifico}
-                </Text>
-
-                <Text
-                  numberOfLines={2}
-                  style={{
-                    color: '#6B7280',
-                    marginTop: 8,
-                    lineHeight: 22,
-                  }}
-                >
-                  {item.descripcion ||
-                    'Sin descripción disponible'}
-                </Text>
-              </View>
-            </TouchableOpacity>
-          )}
+          size={21}
+          color="#6B7280"
         />
-      )}
+      </TouchableOpacity>
     </View>
   );
 }

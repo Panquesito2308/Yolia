@@ -1,6 +1,7 @@
 import {
   cerrarSesionApi,
   iniciarSesion,
+  iniciarSesionGoogle,
   obtenerSesion,
   registrarUsuario,
   Usuario,
@@ -35,7 +36,8 @@ let state: AuthState = {
 |--------------------------------------------------------------------------
 */
 
-const listeners = new Set<() => void>();
+const listeners =
+  new Set<() => void>();
 
 function emit() {
   listeners.forEach(
@@ -82,6 +84,28 @@ export function getAuthState() {
 
 /*
 |--------------------------------------------------------------------------
+| GUARDAR SESIÓN
+|--------------------------------------------------------------------------
+*/
+
+async function guardarSesion(
+  token: string,
+  usuario: Usuario
+) {
+  await AsyncStorage.setItem(
+    TOKEN_KEY,
+    token
+  );
+
+  setState({
+    ready: true,
+    token,
+    user: usuario,
+  });
+}
+
+/*
+|--------------------------------------------------------------------------
 | CARGAR SESIÓN
 |--------------------------------------------------------------------------
 */
@@ -103,12 +127,6 @@ export async function loadSession() {
       return;
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | RECUPERAR USUARIO DESDE API
-    |--------------------------------------------------------------------------
-    */
-
     const user =
       await obtenerSesion(token);
 
@@ -118,12 +136,6 @@ export async function loadSession() {
       user,
     });
   } catch {
-    /*
-    |--------------------------------------------------------------------------
-    | TOKEN INVÁLIDO O EXPIRADO
-    |--------------------------------------------------------------------------
-    */
-
     await AsyncStorage.removeItem(
       TOKEN_KEY
     );
@@ -138,7 +150,7 @@ export async function loadSession() {
 
 /*
 |--------------------------------------------------------------------------
-| LOGIN
+| LOGIN NORMAL
 |--------------------------------------------------------------------------
 */
 
@@ -154,16 +166,32 @@ export async function login(
     password
   );
 
-  await AsyncStorage.setItem(
-    TOKEN_KEY,
-    token
+  await guardarSesion(
+    token,
+    usuario
+  );
+}
+
+/*
+|--------------------------------------------------------------------------
+| LOGIN GOOGLE
+|--------------------------------------------------------------------------
+*/
+
+export async function loginWithGoogle(
+  credential: string
+) {
+  const {
+    usuario,
+    token,
+  } = await iniciarSesionGoogle(
+    credential
   );
 
-  setState({
-    ready: true,
+  await guardarSesion(
     token,
-    user: usuario,
-  });
+    usuario
+  );
 }
 
 /*
@@ -186,30 +214,16 @@ export async function register(
     password
   );
 
-  await AsyncStorage.setItem(
-    TOKEN_KEY,
-    token
-  );
-
-  setState({
-    ready: true,
+  await guardarSesion(
     token,
-    user: usuario,
-  });
+    usuario
+  );
 }
 
 /*
 |--------------------------------------------------------------------------
 | ACTUALIZAR USUARIO LOCAL
 |--------------------------------------------------------------------------
-|
-| Se utiliza después de:
-|
-| - Editar perfil
-| - Cambiar avatar
-| - Cambiar datos personales
-| - Cambiar estado Premium
-|
 */
 
 export function updateAuthUser(
@@ -222,11 +236,8 @@ export function updateAuthUser(
 
 /*
 |--------------------------------------------------------------------------
-| REFRESCAR USUARIO DESDE EL BACKEND
+| REFRESCAR USUARIO
 |--------------------------------------------------------------------------
-|
-| Nos permite volver a consultar /api/auth/me.
-|
 */
 
 export async function refreshAuthUser() {
@@ -265,7 +276,7 @@ export async function logout() {
     } catch {
       /*
       |--------------------------------------------------------------------------
-      | Aunque falle la API cerramos localmente
+      | Aunque falle la API cerramos localmente.
       |--------------------------------------------------------------------------
       */
     }
