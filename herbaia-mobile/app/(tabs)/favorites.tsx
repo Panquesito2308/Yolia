@@ -1,3 +1,4 @@
+import { YoliaColors } from '@/constants/yoliaTheme';
 import { API_URL } from '@/services/apiUrl';
 import { useAuth } from '@/store/authStore';
 import { useFavorites } from '@/store/favoritesStore';
@@ -44,7 +45,7 @@ function obtenerImagenPlanta(
 
 /*
 |--------------------------------------------------------------------------
-| IMAGEN DE FAVORITO
+| IMAGEN DEL FAVORITO
 |--------------------------------------------------------------------------
 */
 
@@ -59,22 +60,32 @@ function FavoriteImage({
   const uri =
     obtenerImagenPlanta(imagen);
 
+  /*
+  |--------------------------------------------------------------------------
+  | FALLBACK
+  |--------------------------------------------------------------------------
+  */
+
   if (!uri || errorImagen) {
     return (
       <View
         style={{
-          width: 86,
-          height: 86,
-          borderRadius: 18,
-          backgroundColor: '#DCFCE7',
+          width: 98,
+          height: 98,
+
+          borderRadius: 16,
+
+          backgroundColor:
+            YoliaColors.greenLight,
+
           justifyContent: 'center',
           alignItems: 'center',
         }}
       >
         <Ionicons
-          name="leaf"
+          name="leaf-outline"
           size={34}
-          color="#166534"
+          color={YoliaColors.green}
         />
       </View>
     );
@@ -90,10 +101,13 @@ function FavoriteImage({
       }
       resizeMode="cover"
       style={{
-        width: 86,
-        height: 86,
-        borderRadius: 18,
-        backgroundColor: '#E5E7EB',
+        width: 98,
+        height: 98,
+
+        borderRadius: 16,
+
+        backgroundColor:
+          YoliaColors.beigeLight,
       }}
     />
   );
@@ -101,18 +115,29 @@ function FavoriteImage({
 
 /*
 |--------------------------------------------------------------------------
-| PANTALLA FAVORITOS
+| FAVORITOS
 |--------------------------------------------------------------------------
 */
 
 export default function FavoritesScreen() {
-  const router =
-    useRouter();
+  const router = useRouter();
+
+  /*
+  |--------------------------------------------------------------------------
+  | AUTENTICACIÓN
+  |--------------------------------------------------------------------------
+  */
 
   const {
     user,
     ready,
   } = useAuth();
+
+  /*
+  |--------------------------------------------------------------------------
+  | FAVORITOS
+  |--------------------------------------------------------------------------
+  */
 
   const {
     favorites,
@@ -139,21 +164,27 @@ export default function FavoritesScreen() {
         ]}
         style={{
           flex: 1,
-          backgroundColor: '#F4F6F8',
+
+          backgroundColor:
+            YoliaColors.background,
+
           justifyContent: 'center',
           alignItems: 'center',
         }}
       >
         <ActivityIndicator
           size="large"
-          color="#166534"
+          color={YoliaColors.green}
         />
 
         <Text
           style={{
-            marginTop: 14,
-            color: '#6B7280',
-            fontSize: 15,
+            marginTop: 13,
+
+            color:
+              YoliaColors.textSecondary,
+
+            fontSize: 13,
           }}
         >
           Cargando...
@@ -164,7 +195,7 @@ export default function FavoritesScreen() {
 
   /*
   |--------------------------------------------------------------------------
-  | USUARIO INVITADO
+  | USUARIO SIN SESIÓN
   |--------------------------------------------------------------------------
   */
 
@@ -178,62 +209,182 @@ export default function FavoritesScreen() {
         ]}
         style={{
           flex: 1,
-          backgroundColor: '#F4F6F8',
+
+          backgroundColor:
+            YoliaColors.background,
         }}
       >
+        {/*
+        |--------------------------------------------------------------------------
+        | HEADER
+        |--------------------------------------------------------------------------
+        */}
+
+        <View
+          style={{
+            paddingHorizontal: 20,
+            paddingTop: 12,
+          }}
+        >
+          <Text
+            style={{
+              color: YoliaColors.green,
+
+              fontSize: 13,
+              fontWeight: '700',
+
+              textTransform: 'uppercase',
+              letterSpacing: 1.2,
+            }}
+          >
+            Yolia
+          </Text>
+
+          <Text
+            style={{
+              marginTop: 4,
+
+              color: YoliaColors.text,
+
+              fontSize: 30,
+              lineHeight: 36,
+
+              fontWeight: '900',
+            }}
+          >
+            Favoritos
+          </Text>
+
+          <Text
+            style={{
+              marginTop: 5,
+
+              color:
+                YoliaColors.textSecondary,
+
+              fontSize: 13,
+            }}
+          >
+            Tus plantas favoritas en un solo lugar.
+          </Text>
+        </View>
+
+        {/*
+        |--------------------------------------------------------------------------
+        | INVITADO
+        |--------------------------------------------------------------------------
+        */}
+
         <View
           style={{
             flex: 1,
+
             justifyContent: 'center',
             alignItems: 'center',
-            paddingHorizontal: 30,
-            paddingBottom: 80,
+
+            paddingHorizontal: 28,
+            paddingBottom: 110,
           }}
         >
+          {/*
+          |--------------------------------------------------------------------------
+          | ICONO
+          |--------------------------------------------------------------------------
+          */}
+
           <View
             style={{
-              width: 92,
-              height: 92,
-              borderRadius: 46,
-              backgroundColor: '#DCFCE7',
+              width: 100,
+              height: 100,
+
+              borderRadius: 32,
+
+              backgroundColor:
+                YoliaColors.greenLight,
+
               justifyContent: 'center',
               alignItems: 'center',
-              marginBottom: 22,
             }}
           >
-            <Ionicons
-              name="heart-outline"
-              size={44}
-              color="#166534"
-            />
+            <View
+              style={{
+                width: 66,
+                height: 66,
+
+                borderRadius: 23,
+
+                backgroundColor:
+                  YoliaColors.white,
+
+                justifyContent: 'center',
+                alignItems: 'center',
+
+                shadowColor: '#000',
+                shadowOpacity: 0.05,
+                shadowRadius: 8,
+
+                shadowOffset: {
+                  width: 0,
+                  height: 3,
+                },
+
+                elevation: 2,
+              }}
+            >
+              <Ionicons
+                name="heart-outline"
+                size={34}
+                color={YoliaColors.green}
+              />
+            </View>
           </View>
 
+          {/*
+          |--------------------------------------------------------------------------
+          | TEXTO
+          |--------------------------------------------------------------------------
+          */}
+
           <Text
             style={{
-              color: '#111827',
-              fontSize: 26,
+              marginTop: 24,
+
+              color: YoliaColors.text,
+
+              fontSize: 23,
               fontWeight: '900',
+
               textAlign: 'center',
             }}
           >
-            Tus favoritos
+            Guarda tus plantas favoritas
           </Text>
 
           <Text
             style={{
-              color: '#6B7280',
-              fontSize: 15,
-              lineHeight: 23,
+              marginTop: 9,
+
+              maxWidth: 325,
+
+              color:
+                YoliaColors.textSecondary,
+
+              fontSize: 14,
+              lineHeight: 21,
+
               textAlign: 'center',
-              marginTop: 10,
-              maxWidth: 330,
             }}
           >
-            Inicia sesión para guardar
-            tus plantas favoritas y
-            encontrarlas fácilmente
-            cuando las necesites.
+            Inicia sesión para guardar las plantas
+            que te interesan y encontrarlas
+            fácilmente cuando las necesites.
           </Text>
+
+          {/*
+          |--------------------------------------------------------------------------
+          | INICIAR SESIÓN
+          |--------------------------------------------------------------------------
+          */}
 
           <TouchableOpacity
             activeOpacity={0.85}
@@ -241,27 +392,49 @@ export default function FavoritesScreen() {
               router.push('/login')
             }
             style={{
+              width: '100%',
+
               marginTop: 26,
-              backgroundColor: '#166534',
-              borderRadius: 18,
-              paddingVertical: 15,
-              paddingHorizontal: 28,
+
+              minHeight: 53,
+
+              borderRadius: 17,
+
+              backgroundColor:
+                YoliaColors.green,
+
               flexDirection: 'row',
+
               alignItems: 'center',
               justifyContent: 'center',
+
+              shadowColor:
+                YoliaColors.greenDark,
+
+              shadowOpacity: 0.15,
+              shadowRadius: 8,
+
+              shadowOffset: {
+                width: 0,
+                height: 4,
+              },
+
+              elevation: 3,
             }}
           >
             <Ionicons
               name="person-outline"
-              size={20}
-              color="#FFFFFF"
+              size={19}
+              color={YoliaColors.white}
             />
 
             <Text
               style={{
                 marginLeft: 8,
-                color: '#FFFFFF',
-                fontSize: 16,
+
+                color: YoliaColors.white,
+
+                fontSize: 14,
                 fontWeight: '800',
               }}
             >
@@ -269,23 +442,40 @@ export default function FavoritesScreen() {
             </Text>
           </TouchableOpacity>
 
+          {/*
+          |--------------------------------------------------------------------------
+          | CATÁLOGO
+          |--------------------------------------------------------------------------
+          */}
+
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() =>
-              router.push(
-                '/(tabs)/catalog'
-              )
+              router.push('/catalog')
             }
             style={{
-              marginTop: 14,
-              paddingVertical: 10,
+              marginTop: 12,
+
+              paddingVertical: 11,
               paddingHorizontal: 20,
+
+              flexDirection: 'row',
+              alignItems: 'center',
             }}
           >
+            <Ionicons
+              name="leaf-outline"
+              size={16}
+              color={YoliaColors.green}
+            />
+
             <Text
               style={{
-                color: '#166534',
-                fontSize: 14,
+                marginLeft: 6,
+
+                color: YoliaColors.green,
+
+                fontSize: 13,
                 fontWeight: '700',
               }}
             >
@@ -299,7 +489,7 @@ export default function FavoritesScreen() {
 
   /*
   |--------------------------------------------------------------------------
-  | LISTA DE FAVORITOS
+  | USUARIO CON SESIÓN
   |--------------------------------------------------------------------------
   */
 
@@ -312,7 +502,9 @@ export default function FavoritesScreen() {
       ]}
       style={{
         flex: 1,
-        backgroundColor: '#F4F6F8',
+
+        backgroundColor:
+          YoliaColors.background,
       }}
     >
       <FlatList
@@ -332,6 +524,12 @@ export default function FavoritesScreen() {
           false
         }
 
+        /*
+        |--------------------------------------------------------------------------
+        | REFRESH
+        |--------------------------------------------------------------------------
+        */
+
         refreshControl={
           <RefreshControl
             refreshing={false}
@@ -340,17 +538,26 @@ export default function FavoritesScreen() {
                 () => {}
               );
             }}
-            tintColor="#166534"
+            tintColor={
+              YoliaColors.green
+            }
             colors={[
-              '#166534',
+              YoliaColors.green,
             ]}
           />
         }
 
+        /*
+        |--------------------------------------------------------------------------
+        | ESPACIADO
+        |--------------------------------------------------------------------------
+        */
+
         contentContainerStyle={{
           paddingHorizontal: 20,
-          paddingTop: 22,
-          paddingBottom: 115,
+
+          paddingTop: 12,
+          paddingBottom: 130,
 
           flexGrow:
             favorites.length === 0
@@ -360,49 +567,61 @@ export default function FavoritesScreen() {
 
         /*
         |--------------------------------------------------------------------------
-        | ENCABEZADO
+        | HEADER
         |--------------------------------------------------------------------------
         */
 
         ListHeaderComponent={
           <View
             style={{
-              marginBottom: 22,
+              marginBottom: 24,
             }}
           >
+            {/*
+            |--------------------------------------------------------------------------
+            | TÍTULO
+            |--------------------------------------------------------------------------
+            */}
+
+            <Text
+              style={{
+                color: YoliaColors.green,
+
+                fontSize: 13,
+                fontWeight: '700',
+
+                textTransform:
+                  'uppercase',
+
+                letterSpacing: 1.2,
+              }}
+            >
+              Yolia
+            </Text>
+
             <View
               style={{
+                marginTop: 4,
+
                 flexDirection: 'row',
                 alignItems: 'center',
+                justifyContent:
+                  'space-between',
               }}
             >
               <View
                 style={{
-                  width: 50,
-                  height: 50,
-                  borderRadius: 17,
-                  backgroundColor: '#DCFCE7',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                }}
-              >
-                <Ionicons
-                  name="heart"
-                  size={26}
-                  color="#166534"
-                />
-              </View>
-
-              <View
-                style={{
                   flex: 1,
-                  marginLeft: 14,
                 }}
               >
                 <Text
                   style={{
-                    color: '#111827',
-                    fontSize: 28,
+                    color:
+                      YoliaColors.text,
+
+                    fontSize: 30,
+                    lineHeight: 36,
+
                     fontWeight: '900',
                   }}
                 >
@@ -411,9 +630,12 @@ export default function FavoritesScreen() {
 
                 <Text
                   style={{
-                    color: '#6B7280',
-                    fontSize: 14,
-                    marginTop: 2,
+                    marginTop: 4,
+
+                    color:
+                      YoliaColors.textSecondary,
+
+                    fontSize: 13,
                   }}
                 >
                   {favorites.length === 1
@@ -421,7 +643,104 @@ export default function FavoritesScreen() {
                     : `${favorites.length} plantas guardadas`}
                 </Text>
               </View>
+
+              {/*
+              |--------------------------------------------------------------------------
+              | CORAZÓN
+              |--------------------------------------------------------------------------
+              */}
+
+              <View
+                style={{
+                  width: 48,
+                  height: 48,
+
+                  borderRadius: 16,
+
+                  backgroundColor:
+                    YoliaColors.greenLight,
+
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                }}
+              >
+                <Ionicons
+                  name="heart"
+                  size={23}
+                  color={
+                    YoliaColors.green
+                  }
+                />
+              </View>
             </View>
+
+            {/*
+            |--------------------------------------------------------------------------
+            | MENSAJE
+            |--------------------------------------------------------------------------
+            */}
+
+            {favorites.length > 0 && (
+              <View
+                style={{
+                  marginTop: 20,
+
+                  paddingHorizontal: 15,
+                  paddingVertical: 13,
+
+                  borderRadius: 16,
+
+                  backgroundColor:
+                    YoliaColors.beigeLight,
+
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                }}
+              >
+                <View
+                  style={{
+                    width: 34,
+                    height: 34,
+
+                    borderRadius: 11,
+
+                    backgroundColor:
+                      YoliaColors.white,
+
+                    justifyContent:
+                      'center',
+
+                    alignItems: 'center',
+                  }}
+                >
+                  <Ionicons
+                    name="bookmark-outline"
+                    size={17}
+                    color={
+                      YoliaColors.green
+                    }
+                  />
+                </View>
+
+                <Text
+                  style={{
+                    flex: 1,
+
+                    marginLeft: 10,
+
+                    color:
+                      YoliaColors.textSecondary,
+
+                    fontSize: 11,
+                    lineHeight: 16,
+                  }}
+                >
+                  Aquí encontrarás las plantas que
+                  has guardado para consultar más
+                  adelante.
+                </Text>
+              </View>
+            )}
           </View>
         }
 
@@ -436,21 +755,30 @@ export default function FavoritesScreen() {
             <View
               style={{
                 flex: 1,
-                justifyContent: 'center',
+
+                justifyContent:
+                  'center',
+
                 alignItems: 'center',
+
                 paddingBottom: 100,
               }}
             >
               <ActivityIndicator
                 size="large"
-                color="#166534"
+                color={
+                  YoliaColors.green
+                }
               />
 
               <Text
                 style={{
                   marginTop: 12,
-                  color: '#6B7280',
-                  fontSize: 14,
+
+                  color:
+                    YoliaColors.textSecondary,
+
+                  fontSize: 13,
                 }}
               >
                 Cargando favoritos...
@@ -460,36 +788,75 @@ export default function FavoritesScreen() {
             <View
               style={{
                 flex: 1,
-                justifyContent: 'center',
+
+                justifyContent:
+                  'center',
+
                 alignItems: 'center',
-                paddingHorizontal: 25,
+
+                paddingHorizontal: 20,
                 paddingBottom: 100,
               }}
             >
+              {/*
+              |--------------------------------------------------------------------------
+              | ICONO VACÍO
+              |--------------------------------------------------------------------------
+              */}
+
               <View
                 style={{
-                  width: 90,
-                  height: 90,
-                  borderRadius: 45,
-                  backgroundColor: '#E5E7EB',
-                  justifyContent: 'center',
+                  width: 100,
+                  height: 100,
+
+                  borderRadius: 32,
+
+                  backgroundColor:
+                    YoliaColors.beigeLight,
+
+                  justifyContent:
+                    'center',
+
                   alignItems: 'center',
                 }}
               >
-                <Ionicons
-                  name="heart-outline"
-                  size={42}
-                  color="#9CA3AF"
-                />
+                <View
+                  style={{
+                    width: 65,
+                    height: 65,
+
+                    borderRadius: 22,
+
+                    backgroundColor:
+                      YoliaColors.white,
+
+                    justifyContent:
+                      'center',
+
+                    alignItems: 'center',
+                  }}
+                >
+                  <Ionicons
+                    name="heart-outline"
+                    size={32}
+                    color={
+                      YoliaColors.greenSoft
+                    }
+                  />
+                </View>
               </View>
 
               <Text
                 style={{
-                  color: '#111827',
+                  marginTop: 22,
+
+                  color:
+                    YoliaColors.text,
+
                   fontSize: 21,
-                  fontWeight: '800',
+                  fontWeight: '900',
+
                   textAlign: 'center',
-                  marginTop: 20,
                 }}
               >
                 Aún no tienes favoritos
@@ -497,49 +864,64 @@ export default function FavoritesScreen() {
 
               <Text
                 style={{
-                  color: '#6B7280',
-                  fontSize: 14,
-                  lineHeight: 21,
-                  textAlign: 'center',
                   marginTop: 8,
+
                   maxWidth: 310,
+
+                  color:
+                    YoliaColors.textSecondary,
+
+                  fontSize: 13,
+                  lineHeight: 20,
+
+                  textAlign: 'center',
                 }}
               >
-                Explora el catálogo y
-                guarda las plantas que
-                quieras consultar más
+                Explora el catálogo y guarda las
+                plantas que quieras consultar más
                 adelante.
               </Text>
 
               <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={() =>
-                  router.push(
-                    '/(tabs)/catalog'
-                  )
+                  router.push('/catalog')
                 }
                 style={{
                   marginTop: 22,
-                  backgroundColor: '#166534',
-                  borderRadius: 17,
-                  paddingVertical: 14,
-                  paddingHorizontal: 25,
+
+                  minHeight: 49,
+
+                  paddingHorizontal: 22,
+
+                  borderRadius: 16,
+
+                  backgroundColor:
+                    YoliaColors.green,
+
                   flexDirection: 'row',
                   alignItems: 'center',
+                  justifyContent:
+                    'center',
                 }}
               >
                 <Ionicons
                   name="leaf-outline"
-                  size={19}
-                  color="#FFFFFF"
+                  size={18}
+                  color={
+                    YoliaColors.white
+                  }
                 />
 
                 <Text
                   style={{
-                    color: '#FFFFFF',
+                    marginLeft: 7,
+
+                    color:
+                      YoliaColors.white,
+
+                    fontSize: 13,
                     fontWeight: '800',
-                    fontSize: 15,
-                    marginLeft: 8,
                   }}
                 >
                   Explorar plantas
@@ -551,7 +933,7 @@ export default function FavoritesScreen() {
 
         /*
         |--------------------------------------------------------------------------
-        | TARJETA DE PLANTA
+        | TARJETA DE FAVORITO
         |--------------------------------------------------------------------------
         */
 
@@ -574,24 +956,34 @@ export default function FavoritesScreen() {
             }}
 
             style={{
-              backgroundColor: '#FFFFFF',
-              borderRadius: 22,
-              padding: 12,
-              marginBottom: 14,
+              minHeight: 116,
+
+              marginBottom: 11,
+
+              padding: 9,
+
+              borderRadius: 20,
+
+              backgroundColor:
+                YoliaColors.white,
+
+              borderWidth: 1,
+              borderColor:
+                YoliaColors.border,
 
               flexDirection: 'row',
               alignItems: 'center',
 
-              shadowColor: '#000000',
-              shadowOpacity: 0.05,
-              shadowRadius: 10,
+              shadowColor: '#000',
+              shadowOpacity: 0.025,
+              shadowRadius: 6,
 
               shadowOffset: {
                 width: 0,
-                height: 4,
+                height: 3,
               },
 
-              elevation: 3,
+              elevation: 1,
             }}
           >
             {/*
@@ -615,35 +1007,96 @@ export default function FavoritesScreen() {
             <View
               style={{
                 flex: 1,
+
                 marginLeft: 14,
+
+                paddingVertical: 5,
               }}
             >
-              <Text
-                numberOfLines={1}
+              <View
                 style={{
-                  color: '#111827',
-                  fontSize: 17,
-                  fontWeight: '800',
+                  flexDirection: 'row',
+                  alignItems:
+                    'flex-start',
                 }}
               >
-                {item.nombre_comun}
-              </Text>
-
-              {item.nombre_cientifico ? (
-                <Text
-                  numberOfLines={1}
+                <View
                   style={{
-                    color: '#6B7280',
-                    fontSize: 13,
-                    fontStyle: 'italic',
-                    marginTop: 3,
+                    flex: 1,
                   }}
                 >
-                  {
-                    item.nombre_cientifico
-                  }
-                </Text>
-              ) : null}
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color:
+                        YoliaColors.text,
+
+                      fontSize: 16,
+                      fontWeight: '800',
+                    }}
+                  >
+                    {item.nombre_comun}
+                  </Text>
+
+                  {item.nombre_cientifico ? (
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        marginTop: 3,
+
+                        color:
+                          YoliaColors.textSecondary,
+
+                        fontSize: 11,
+
+                        fontStyle:
+                          'italic',
+                      }}
+                    >
+                      {
+                        item.nombre_cientifico
+                      }
+                    </Text>
+                  ) : null}
+                </View>
+
+                {/*
+                |--------------------------------------------------------------------------
+                | FLECHA
+                |--------------------------------------------------------------------------
+                */}
+
+                <View
+                  style={{
+                    width: 30,
+                    height: 30,
+
+                    borderRadius: 11,
+
+                    backgroundColor:
+                      YoliaColors.greenLight,
+
+                    justifyContent:
+                      'center',
+
+                    alignItems: 'center',
+                  }}
+                >
+                  <Ionicons
+                    name="chevron-forward"
+                    size={16}
+                    color={
+                      YoliaColors.green
+                    }
+                  />
+                </View>
+              </View>
+
+              {/*
+              |--------------------------------------------------------------------------
+              | CATEGORÍA
+              |--------------------------------------------------------------------------
+              */}
 
               {item.categoria ? (
                 <View
@@ -651,24 +1104,26 @@ export default function FavoritesScreen() {
                     alignSelf:
                       'flex-start',
 
+                    marginTop: 11,
+
+                    paddingHorizontal: 9,
+                    paddingVertical: 5,
+
+                    borderRadius: 20,
+
                     backgroundColor:
-                      '#F0FDF4',
-
-                    borderRadius: 10,
-
-                    paddingHorizontal:
-                      8,
-
-                    paddingVertical:
-                      4,
-
-                    marginTop: 7,
+                      YoliaColors.greenLight,
                   }}
                 >
                   <Text
+                    numberOfLines={1}
                     style={{
-                      color: '#166534',
-                      fontSize: 11,
+                      maxWidth: 140,
+
+                      color:
+                        YoliaColors.greenDark,
+
+                      fontSize: 10,
                       fontWeight: '700',
                     }}
                   >
@@ -677,24 +1132,36 @@ export default function FavoritesScreen() {
                 </View>
               ) : null}
 
+              {/*
+              |--------------------------------------------------------------------------
+              | GUARDADA
+              |--------------------------------------------------------------------------
+              */}
+
               <View
                 style={{
+                  marginTop: 7,
+
                   flexDirection: 'row',
                   alignItems: 'center',
-                  marginTop: 8,
                 }}
               >
                 <Ionicons
                   name="heart"
-                  size={15}
-                  color="#DC2626"
+                  size={13}
+                  color={
+                    YoliaColors.green
+                  }
                 />
 
                 <Text
                   style={{
                     marginLeft: 5,
-                    color: '#6B7280',
-                    fontSize: 12,
+
+                    color:
+                      YoliaColors.textSecondary,
+
+                    fontSize: 10,
                     fontWeight: '600',
                   }}
                 >
@@ -702,12 +1169,6 @@ export default function FavoritesScreen() {
                 </Text>
               </View>
             </View>
-
-            <Ionicons
-              name="chevron-forward"
-              size={22}
-              color="#9CA3AF"
-            />
           </TouchableOpacity>
         )}
       />

@@ -47,6 +47,7 @@
     "react-native-reanimated": "4.5.1",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.0",
+    "react-native-svg": "15.15.4",
     "react-native-web": "~0.21.0",
     "react-native-worklets": "0.10.1",
     "sql.js": "^1.14.2"
@@ -58,6 +59,7 @@
     "eslint": "^9.25.0",
     "eslint-config-expo": "~57.0.2",
     "nodemon": "^3.1.14",
+    "react-native-svg-transformer": "^1.5.3",
     "typescript": "~6.0.3"
   },
   "private": true,

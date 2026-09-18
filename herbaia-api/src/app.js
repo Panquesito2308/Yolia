@@ -6,6 +6,10 @@ const plantasRoutes = require(
   "./routes/plantas.routes"
 );
 
+const historialRoutes = require(
+  "./routes/historial.routes"
+);
+
 const favoritosRoutes = require(
   "./routes/favoritos.routes"
 );
@@ -240,6 +244,12 @@ app.use(
   "/api/favoritos",
   favoritosRoutes
 );
+
+app.use(
+  "/api/historial",
+  historialRoutes
+);
+
 
 app.use(
   "/api/categorias",
