@@ -8,6 +8,11 @@ import {
 } from '@/services/authApi';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import {
+  GoogleSignin,
+} from '@react-native-google-signin/google-signin';
+
 import { useSyncExternalStore } from 'react';
 
 const TOKEN_KEY = 'herbaia.token';
@@ -268,29 +273,86 @@ export async function refreshAuthUser() {
 export async function logout() {
   const token = state.token;
 
+  /*
+  |--------------------------------------------------------------------------
+  | 1. INTENTAR CERRAR SESIÓN EN EL BACKEND
+  |--------------------------------------------------------------------------
+  */
+
   if (token) {
     try {
       await cerrarSesionApi(
         token
       );
-    } catch {
+    } catch (error) {
+      console.warn(
+        'No se pudo cerrar la sesión en el servidor:',
+        error
+      );
+
       /*
       |--------------------------------------------------------------------------
-      | Aunque falle la API cerramos localmente.
+      | Aunque falle Railway/API, continuamos cerrando la sesión local.
       |--------------------------------------------------------------------------
       */
     }
   }
 
-  await AsyncStorage.removeItem(
-    TOKEN_KEY
-  );
+  /*
+  |--------------------------------------------------------------------------
+  | 2. CERRAR SESIÓN DE GOOGLE
+  |--------------------------------------------------------------------------
+  |
+  | Esto evita que Google conserve una sesión activa dentro de la app.
+  |
+  */
 
-  setState({
-    token: null,
-    user: null,
-    ready: true,
-  });
+  try {
+    const tieneSesionGoogle =
+      await GoogleSignin.hasPreviousSignIn();
+
+    if (tieneSesionGoogle) {
+      await GoogleSignin.signOut();
+    }
+  } catch (error) {
+    console.warn(
+      'No se pudo cerrar la sesión de Google:',
+      error
+    );
+
+    /*
+    |--------------------------------------------------------------------------
+    | No detenemos el logout de Yolia si Google falla.
+    |--------------------------------------------------------------------------
+    */
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | 3. ELIMINAR TOKEN LOCAL
+  |--------------------------------------------------------------------------
+  */
+
+  try {
+    await AsyncStorage.removeItem(
+      TOKEN_KEY
+    );
+  } finally {
+    /*
+    |--------------------------------------------------------------------------
+    | 4. LIMPIAR ESTADO DE AUTENTICACIÓN
+    |--------------------------------------------------------------------------
+    |
+    | Esto se ejecuta incluso si AsyncStorage llegara a fallar.
+    |
+    */
+
+    setState({
+      token: null,
+      user: null,
+      ready: true,
+    });
+  }
 }
 
 /*

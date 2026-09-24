@@ -42,12 +42,10 @@ import {
 */
 
 const GOOGLE_WEB_CLIENT_ID =
-  process.env
-    .EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+  process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
 
 const GOOGLE_IOS_CLIENT_ID =
-  process.env
-    .EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
+  process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
 
 if (!GOOGLE_WEB_CLIENT_ID) {
   console.warn(
@@ -56,12 +54,8 @@ if (!GOOGLE_WEB_CLIENT_ID) {
 }
 
 GoogleSignin.configure({
-  webClientId:
-    GOOGLE_WEB_CLIENT_ID,
-
-  iosClientId:
-    GOOGLE_IOS_CLIENT_ID,
-
+  webClientId: GOOGLE_WEB_CLIENT_ID,
+  iosClientId: GOOGLE_IOS_CLIENT_ID,
   offlineAccess: false,
 });
 
@@ -80,9 +74,7 @@ export default function LoginScreen() {
   */
 
   const [mode, setMode] =
-    useState<
-      'login' | 'register'
-    >('login');
+    useState<'login' | 'register'>('login');
 
   /*
   |--------------------------------------------------------------------------
@@ -90,16 +82,9 @@ export default function LoginScreen() {
   |--------------------------------------------------------------------------
   */
 
-  const [nombre, setNombre] =
-    useState('');
-
-  const [correo, setCorreo] =
-    useState('');
-
-  const [
-    password,
-    setPassword,
-  ] = useState('');
+  const [nombre, setNombre] = useState('');
+  const [correo, setCorreo] = useState('');
+  const [password, setPassword] = useState('');
 
   const [
     confirmarPassword,
@@ -112,16 +97,14 @@ export default function LoginScreen() {
   |--------------------------------------------------------------------------
   */
 
-  const [loading, setLoading] =
-    useState(false);
+  const [loading, setLoading] = useState(false);
 
   const [
     googleLoading,
     setGoogleLoading,
   ] = useState(false);
 
-  const [error, setError] =
-    useState('');
+  const [error, setError] = useState('');
 
   const [
     mostrarPassword,
@@ -323,12 +306,6 @@ export default function LoginScreen() {
           'Google no devolvió un token de identidad.'
         );
       }
-
-      /*
-      |--------------------------------------------------------------------------
-      | Enviamos el ID TOKEN al backend de Yolia
-      |--------------------------------------------------------------------------
-      */
 
       await loginWithGoogle(
         idToken
@@ -607,12 +584,20 @@ export default function LoginScreen() {
             />
           )}
 
+          {/*
+          |--------------------------------------------------------------------------
+          | OLVIDÉ MI CONTRASEÑA
+          |--------------------------------------------------------------------------
+          */}
+
           {mode === 'login' ? (
             <TouchableOpacity
               disabled={bloqueado}
               onPress={() => {
-                setError(
-                  'La recuperación de contraseña se configurará a continuación.'
+                setError('');
+
+                router.push(
+                  '/forgot-password'
                 );
               }}
               style={{
@@ -631,8 +616,7 @@ export default function LoginScreen() {
                   fontSize: 14,
                 }}
               >
-                ¿Olvidaste tu
-                contraseña?
+                ¿Olvidaste tu contraseña?
               </Text>
             </TouchableOpacity>
           ) : null}
@@ -898,8 +882,7 @@ export default function LoginScreen() {
               fontSize: 14,
             }}
           >
-            ¿Quieres explorar
-            primero?
+            ¿Quieres explorar primero?
           </Text>
 
           <Text
@@ -910,8 +893,7 @@ export default function LoginScreen() {
               fontSize: 15,
             }}
           >
-            Continuar como
-            invitado
+            Continuar como invitado
           </Text>
         </TouchableOpacity>
 
@@ -925,10 +907,8 @@ export default function LoginScreen() {
             paddingHorizontal: 15,
           }}
         >
-          Al utilizar Yolia
-          aceptas nuestros términos
-          de uso y aviso de
-          privacidad.
+          Al utilizar Yolia aceptas nuestros términos
+          de uso y aviso de privacidad.
         </Text>
       </ScrollView>
     </KeyboardAvoidingView>
