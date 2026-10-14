@@ -1,20 +1,23 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import Swal from "sweetalert2";
 import {
+  AlertTriangle,
   ArrowLeft,
   Bookmark,
   BookmarkCheck,
-  Leaf,
-  Info,
-  ShieldCheck,
   FlaskConical,
+  Info,
+  Leaf,
   Pill,
   Ruler,
-  AlertTriangle,
+  ShieldCheck,
 } from "lucide-react";
+
 import "../styles/plantaDetalle.css";
-import { obtenerUsuarioSesion, obtenerToken } from "../utils/auth";
+
+import { API_URL } from "../config/api";
+import { obtenerToken, obtenerUsuarioSesion } from "../utils/auth";
 
 type Planta = {
   id_planta: number;
@@ -40,132 +43,304 @@ type PlantaRelacionada = {
   imagen_principal?: string | null;
 };
 
+type Favorito = {
+  id_planta: number;
+};
+
+const PLACEHOLDER_PRINCIPAL =
+  "https://placehold.co/1200x700?text=Sin+imagen";
+
+const PLACEHOLDER_RELACIONADA =
+  "https://placehold.co/600x400?text=Sin+imagen";
+
+function limpiarApiUrl(url: string): string {
+  return url.replace(/\/+$/, "");
+}
+
+function construirRutaImagen(
+  imagen: string | null | undefined,
+  placeholder: string
+): string {
+  if (!imagen) {
+    return placeholder;
+  }
+
+  if (
+    imagen.startsWith("http://") ||
+    imagen.startsWith("https://") ||
+    imagen.startsWith("data:")
+  ) {
+    return imagen;
+  }
+
+  const nombreImagen = imagen
+    .replace(/^\/+/, "")
+    .replace(/^uploads\//, "");
+
+  return `${limpiarApiUrl(API_URL)}/uploads/${nombreImagen}`;
+}
+
+async function obtenerMensajeError(respuesta: Response): Promise<string> {
+  try {
+    const data = await respuesta.json();
+
+    return (
+      data?.mensaje ||
+      data?.message ||
+      data?.error ||
+      "Ocurrió un problema con la solicitud."
+    );
+  } catch {
+    return "Ocurrió un problema con la solicitud.";
+  }
+}
+
 export default function PlantaDetalle() {
-  const { id } = useParams();
+  const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
   const usuario = obtenerUsuarioSesion();
   const token = obtenerToken();
 
   const [planta, setPlanta] = useState<Planta | null>(null);
-  const [plantasRelacionadas, setPlantasRelacionadas] = useState<PlantaRelacionada[]>([]);
+
+  const [plantasRelacionadas, setPlantasRelacionadas] = useState<
+    PlantaRelacionada[]
+  >([]);
+
   const [favoritos, setFavoritos] = useState<number[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [actualizandoFavorito, setActualizandoFavorito] = useState(false);
 
-  const recargarFavoritos = async () => {
+  const apiBase = useMemo(() => limpiarApiUrl(API_URL), []);
+
+  const mostrarToast = (
+    icono: "success" | "error" | "info" | "warning",
+    mensaje: string
+  ) => {
+    void Swal.fire({
+      toast: true,
+      position: "top-end",
+      icon: icono,
+      title: mensaje,
+      showConfirmButton: false,
+      timer: 2200,
+      timerProgressBar: true,
+      background: "#ffffff",
+      color: "#173f2c",
+
+      didOpen: (toast) => {
+        toast.addEventListener("mouseenter", Swal.stopTimer);
+        toast.addEventListener("mouseleave", Swal.resumeTimer);
+      },
+    });
+  };
+
+  const recargarFavoritos = useCallback(async () => {
     if (!usuario || !token) {
       setFavoritos([]);
       return;
     }
 
     try {
-      const respuesta = await fetch("http://localhost:3000/api/favoritos", {
+      const respuesta = await fetch(`${apiBase}/api/favoritos`, {
         headers: {
           Authorization: `Bearer ${token}`,
+          "ngrok-skip-browser-warning": "true",
         },
       });
 
-      if (!respuesta.ok) return;
+      if (!respuesta.ok) {
+        console.error(
+          "No se pudieron cargar los favoritos:",
+          respuesta.status
+        );
+        return;
+      }
 
-      const data = await respuesta.json();
-      setFavoritos(data.map((item: { id_planta: number }) => item.id_planta));
+      const data: Favorito[] = await respuesta.json();
+
+      setFavoritos(
+        Array.isArray(data)
+          ? data.map((item) => Number(item.id_planta))
+          : []
+      );
     } catch (err) {
-      console.error("Error al recargar favoritos:", err);
+      console.error("Error al cargar favoritos:", err);
     }
-  };
+  }, [apiBase, token, usuario]);
 
   useEffect(() => {
-    recargarFavoritos();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [usuario?.id_usuario, token]);
+    void recargarFavoritos();
+  }, [recargarFavoritos]);
 
   useEffect(() => {
     const cargarDetalle = async () => {
+      if (!id) {
+        setError("No se recibió el identificador de la planta.");
+        setLoading(false);
+        return;
+      }
+
       try {
         setLoading(true);
         setError("");
+        setPlanta(null);
+        setPlantasRelacionadas([]);
 
-        const respuesta = await fetch(`http://localhost:3000/api/plantas/${id}`);
+        const respuesta = await fetch(
+          `${apiBase}/api/plantas/${encodeURIComponent(id)}`,
+          {
+            headers: {
+              "ngrok-skip-browser-warning": "true",
+            },
+          }
+        );
 
         if (!respuesta.ok) {
-          throw new Error("No se pudo cargar la planta");
+          const mensaje = await obtenerMensajeError(respuesta);
+
+          throw new Error(
+            respuesta.status === 404
+              ? "No se encontró la planta solicitada."
+              : mensaje
+          );
         }
 
         const data: Planta = await respuesta.json();
-        setPlanta(data);
+
+        if (!data || !data.id_planta) {
+          throw new Error(
+            "La respuesta del servidor no contiene los datos de la planta."
+          );
+        }
+
+        setPlanta({
+          ...data,
+          id_planta: Number(data.id_planta),
+        });
       } catch (err) {
-        console.error("Error al cargar detalle:", err);
-        setError("No se pudo cargar la información de la planta.");
+        console.error("Error al cargar el detalle:", err);
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo cargar la información de la planta."
+        );
       } finally {
         setLoading(false);
       }
     };
 
-    if (id) cargarDetalle();
-  }, [id]);
+    void cargarDetalle();
+  }, [apiBase, id]);
 
   useEffect(() => {
     const cargarRelacionadas = async () => {
+      if (!planta) return;
+
       try {
-        const respuesta = await fetch("http://localhost:3000/api/plantas");
-        if (!respuesta.ok) return;
+        const respuesta = await fetch(`${apiBase}/api/plantas`, {
+          headers: {
+            "ngrok-skip-browser-warning": "true",
+          },
+        });
+
+        if (!respuesta.ok) {
+          console.error(
+            "No se pudieron cargar las plantas relacionadas:",
+            respuesta.status
+          );
+          return;
+        }
 
         const data: PlantaRelacionada[] = await respuesta.json();
 
-        if (planta) {
-          const relacionadas = data
-            .filter(
-              (item) =>
-                item.id_planta !== planta.id_planta &&
-                item.categoria === planta.categoria
-            )
-            .slice(0, 3);
-
-          setPlantasRelacionadas(relacionadas);
+        if (!Array.isArray(data)) {
+          setPlantasRelacionadas([]);
+          return;
         }
+
+        const relacionadas = data
+          .filter((item) => {
+            const idDiferente =
+              Number(item.id_planta) !== Number(planta.id_planta);
+
+            const mismaCategoria =
+              item.categoria?.trim().toLowerCase() ===
+              planta.categoria?.trim().toLowerCase();
+
+            return idDiferente && mismaCategoria;
+          })
+          .slice(0, 3);
+
+        setPlantasRelacionadas(relacionadas);
       } catch (err) {
-        console.error("Error al cargar relacionadas:", err);
+        console.error("Error al cargar plantas relacionadas:", err);
       }
     };
 
-    if (planta) cargarRelacionadas();
-  }, [planta]);
+    void cargarRelacionadas();
+  }, [apiBase, planta]);
 
   const rutaImagen = useMemo(() => {
-    if (!planta?.imagen_principal) {
-      return "https://via.placeholder.com/1200x700?text=Sin+imagen";
-    }
+    return construirRutaImagen(
+      planta?.imagen_principal,
+      PLACEHOLDER_PRINCIPAL
+    );
+  }, [planta?.imagen_principal]);
 
-    return `http://localhost:3000/uploads/${planta.imagen_principal}`;
-  }, [planta]);
+  const obtenerRutaRelacionada = (
+    imagen: string | null | undefined
+  ): string => {
+    return construirRutaImagen(imagen, PLACEHOLDER_RELACIONADA);
+  };
 
-  const obtenerRutaRelacionada = (imagen: string | null | undefined) => {
-    if (!imagen) return "https://via.placeholder.com/600x400?text=Sin+imagen";
-    return `http://localhost:3000/uploads/${imagen}`;
+  const manejarErrorImagenPrincipal = (
+    event: React.SyntheticEvent<HTMLImageElement>
+  ) => {
+    event.currentTarget.onerror = null;
+    event.currentTarget.src = PLACEHOLDER_PRINCIPAL;
+  };
+
+  const manejarErrorImagenRelacionada = (
+    event: React.SyntheticEvent<HTMLImageElement>
+  ) => {
+    event.currentTarget.onerror = null;
+    event.currentTarget.src = PLACEHOLDER_RELACIONADA;
   };
 
   const manejarFavorito = async () => {
-    if (!planta) return;
+    if (!planta || actualizandoFavorito) return;
 
     if (!usuario || !token) {
-      await Swal.fire({
+      const resultado = await Swal.fire({
         title: "Inicia sesión",
-        text: "Necesitas iniciar sesión para guardar favoritas.",
+        text: "Necesitas iniciar sesión para guardar plantas favoritas.",
         icon: "info",
-        confirmButtonText: "Ir a login",
+        showCancelButton: true,
+        confirmButtonText: "Ir al inicio de sesión",
+        cancelButtonText: "Cancelar",
         confirmButtonColor: "#4c5f4e",
+        cancelButtonColor: "#8b948c",
       });
 
-      navigate("/login");
+      if (resultado.isConfirmed) {
+        navigate("/login");
+      }
+
       return;
     }
 
     const yaEsFavorita = favoritos.includes(planta.id_planta);
 
     try {
+      setActualizandoFavorito(true);
+
       if (yaEsFavorita) {
-        const result = await Swal.fire({
+        const resultado = await Swal.fire({
           title: "¿Quitar de favoritos?",
           text: "Esta planta dejará de aparecer en tu lista.",
           icon: "warning",
@@ -177,71 +352,99 @@ export default function PlantaDetalle() {
           reverseButtons: true,
         });
 
-        if (!result.isConfirmed) return;
+        if (!resultado.isConfirmed) {
+          return;
+        }
 
         const respuesta = await fetch(
-          `http://localhost:3000/api/favoritos/${planta.id_planta}`,
+          `${apiBase}/api/favoritos/${planta.id_planta}`,
           {
             method: "DELETE",
+
             headers: {
               Authorization: `Bearer ${token}`,
+              "ngrok-skip-browser-warning": "true",
             },
           }
         );
 
-        if (!respuesta.ok) throw new Error("No se pudo eliminar el favorito");
+        if (!respuesta.ok) {
+          const mensaje = await obtenerMensajeError(respuesta);
+          throw new Error(mensaje);
+        }
 
-        await recargarFavoritos();
+        setFavoritos((favoritosActuales) =>
+          favoritosActuales.filter(
+            (idFavorito) => idFavorito !== planta.id_planta
+          )
+        );
 
-        await Swal.fire({
-          title: "Eliminado",
-          text: "La planta se quitó de tus favoritos.",
-          icon: "success",
-          confirmButtonColor: "#4c5f4e",
-        });
+        mostrarToast(
+          "success",
+          "La planta se quitó de tus favoritos"
+        );
       } else {
-        const respuesta = await fetch("http://localhost:3000/api/favoritos", {
+        const respuesta = await fetch(`${apiBase}/api/favoritos`, {
           method: "POST",
+
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
+            "ngrok-skip-browser-warning": "true",
           },
+
           body: JSON.stringify({
             id_planta: planta.id_planta,
           }),
         });
 
-        if (!respuesta.ok) throw new Error("No se pudo guardar en favoritos");
+        if (!respuesta.ok) {
+          const mensaje = await obtenerMensajeError(respuesta);
+          throw new Error(mensaje);
+        }
 
-        await recargarFavoritos();
+        setFavoritos((favoritosActuales) => [
+          ...favoritosActuales,
+          planta.id_planta,
+        ]);
 
-        await Swal.fire({
-          title: "Guardada",
-          text: "La planta se agregó a tus favoritos.",
-          icon: "success",
-          confirmButtonColor: "#4c5f4e",
-        });
+        mostrarToast(
+          "success",
+          "Planta agregada a favoritos"
+        );
       }
     } catch (err) {
-      console.error("Error en favoritos:", err);
+      console.error("Error al actualizar favoritos:", err);
+
+      await recargarFavoritos();
 
       await Swal.fire({
         title: "Ocurrió un problema",
-        text: "No se pudo actualizar favoritos.",
+        text:
+          err instanceof Error
+            ? err.message
+            : "No se pudo actualizar la lista de favoritos.",
         icon: "error",
         confirmButtonColor: "#b85c50",
       });
+    } finally {
+      setActualizandoFavorito(false);
     }
   };
 
-  const esFavorita = planta ? favoritos.includes(planta.id_planta) : false;
+  const esFavorita = planta
+    ? favoritos.includes(planta.id_planta)
+    : false;
 
   if (loading) {
     return (
       <main className="detalle-page">
         <section className="detalle-state-card">
           <h2>Cargando información...</h2>
-          <p>Estamos consultando los datos de la planta.</p>
+
+          <p>
+            Estamos consultando los datos de la planta.
+          </p>
         </section>
       </main>
     );
@@ -252,8 +455,17 @@ export default function PlantaDetalle() {
       <main className="detalle-page">
         <section className="detalle-state-card detalle-error-card">
           <h2>Ocurrió un problema</h2>
-          <p>{error || "No se encontró la planta."}</p>
-          <button className="detalle-back-btn" onClick={() => navigate("/catalogo")}>
+
+          <p>
+            {error || "No se encontró la planta."}
+          </p>
+
+          <button
+            type="button"
+            className="detalle-back-btn"
+            onClick={() => navigate("/catalogo")}
+          >
+            <ArrowLeft size={18} />
             Volver al catálogo
           </button>
         </section>
@@ -263,19 +475,29 @@ export default function PlantaDetalle() {
 
   return (
     <main className="detalle-page">
-      <button className="detalle-back-btn" onClick={() => navigate(-1)}>
+      <button
+        type="button"
+        className="detalle-back-btn"
+        onClick={() => navigate(-1)}
+      >
         <ArrowLeft size={18} />
         Volver
       </button>
 
       <section className="detalle-hero">
         <div className="detalle-hero-image-wrap">
-          <img src={rutaImagen} alt={planta.nombre_comun} className="detalle-hero-img" />
+          <img
+            src={rutaImagen}
+            alt={planta.nombre_comun}
+            className="detalle-hero-img"
+            onError={manejarErrorImagenPrincipal}
+          />
         </div>
 
         <div className="detalle-hero-content">
           <div className="detalle-badges">
             <span>{planta.categoria}</span>
+
             {planta.centro_investigacion && (
               <span className="validated-badge">
                 <ShieldCheck size={15} />
@@ -285,15 +507,33 @@ export default function PlantaDetalle() {
           </div>
 
           <h1>{planta.nombre_comun}</h1>
-          <p className="detalle-scientific">{planta.nombre_cientifico}</p>
 
-          <p className="detalle-intro">
-            {planta.habitat || "Información general próximamente."}
+          <p className="detalle-scientific">
+            {planta.nombre_cientifico}
           </p>
 
-          <button className="detalle-fav-btn" onClick={manejarFavorito}>
-            {esFavorita ? <BookmarkCheck size={19} /> : <Bookmark size={19} />}
-            {esFavorita ? "Guardada" : "Guardar"}
+          <p className="detalle-intro">
+            {planta.habitat ||
+              "Información general próximamente."}
+          </p>
+
+          <button
+            type="button"
+            className="detalle-fav-btn"
+            onClick={manejarFavorito}
+            disabled={actualizandoFavorito}
+          >
+            {esFavorita ? (
+              <BookmarkCheck size={19} />
+            ) : (
+              <Bookmark size={19} />
+            )}
+
+            {actualizandoFavorito
+              ? "Actualizando..."
+              : esFavorita
+                ? "Guardada"
+                : "Guardar"}
           </button>
         </div>
       </section>
@@ -305,14 +545,21 @@ export default function PlantaDetalle() {
           </div>
 
           <div>
-            <h3>Validada por centro de investigación</h3>
+            <h3>
+              Validada por un centro de investigación
+            </h3>
+
             <p>
-              <strong>Aprobado por:</strong> {planta.centro_investigacion}
+              <strong>Aprobado por:</strong>{" "}
+              {planta.centro_investigacion}
             </p>
+
             <p>
               <strong>Fecha de validación:</strong>{" "}
               {planta.fecha_aprobacion
-                ? new Date(planta.fecha_aprobacion).toLocaleDateString("es-MX")
+                ? new Date(
+                    planta.fecha_aprobacion
+                  ).toLocaleDateString("es-MX")
                 : "No disponible"}
             </p>
           </div>
@@ -324,20 +571,30 @@ export default function PlantaDetalle() {
           <div className="detalle-card-icon">
             <Leaf size={22} />
           </div>
+
           <h3>Uso medicinal</h3>
-          <p>{planta.indicaciones || "Información próximamente."}</p>
+
+          <p>
+            {planta.indicaciones ||
+              "Información próximamente."}
+          </p>
         </article>
 
         <article className="detalle-card">
           <div className="detalle-card-icon">
             <Info size={22} />
           </div>
+
           <h3>Detalles</h3>
+
           <p>
-            <strong>Categoría:</strong> {planta.categoria}
+            <strong>Categoría:</strong>{" "}
+            {planta.categoria}
           </p>
+
           <p>
-            <strong>Parte utilizada:</strong> {planta.parte_utilizada || "-"}
+            <strong>Parte utilizada:</strong>{" "}
+            {planta.parte_utilizada || "No disponible"}
           </p>
         </article>
       </section>
@@ -346,8 +603,13 @@ export default function PlantaDetalle() {
         <div className="detalle-card-icon">
           <FlaskConical size={22} />
         </div>
+
         <h3>Preparación</h3>
-        <p>{planta.preparacion || "Información próximamente."}</p>
+
+        <p>
+          {planta.preparacion ||
+            "Información próximamente."}
+        </p>
       </section>
 
       <section className="detalle-grid">
@@ -355,16 +617,22 @@ export default function PlantaDetalle() {
           <div className="detalle-card-icon">
             <Pill size={22} />
           </div>
+
           <h3>Administración</h3>
-          <p>{planta.administracion || "-"}</p>
+
+          <p>
+            {planta.administracion || "No disponible"}
+          </p>
         </article>
 
         <article className="detalle-card">
           <div className="detalle-card-icon">
             <Ruler size={22} />
           </div>
+
           <h3>Dosis</h3>
-          <p>{planta.dosis || "-"}</p>
+
+          <p>{planta.dosis || "No disponible"}</p>
         </article>
       </section>
 
@@ -372,11 +640,15 @@ export default function PlantaDetalle() {
         <div className="detalle-card-icon warning">
           <AlertTriangle size={22} />
         </div>
+
         <div>
           <h3>Nota importante</h3>
+
           <p>
-            La información presentada en Yolia es de consulta y apoyo. No sustituye
-            atención médica profesional, diagnóstico ni tratamiento.
+            La información presentada en Yolia es de
+            consulta y apoyo. No sustituye la atención
+            médica profesional, el diagnóstico ni el
+            tratamiento.
           </p>
         </div>
       </section>
@@ -390,12 +662,30 @@ export default function PlantaDetalle() {
               <article
                 key={item.id_planta}
                 className="relacionada-card"
-                onClick={() => navigate(`/planta/${item.id_planta}`)}
+                role="button"
+                tabIndex={0}
+                onClick={() =>
+                  navigate(`/planta/${item.id_planta}`)
+                }
+                onKeyDown={(event) => {
+                  if (
+                    event.key === "Enter" ||
+                    event.key === " "
+                  ) {
+                    navigate(
+                      `/planta/${item.id_planta}`
+                    );
+                  }
+                }}
               >
                 <img
-                  src={obtenerRutaRelacionada(item.imagen_principal)}
+                  src={obtenerRutaRelacionada(
+                    item.imagen_principal
+                  )}
                   alt={item.nombre_comun}
                   className="relacionada-img"
+                  loading="lazy"
+                  onError={manejarErrorImagenRelacionada}
                 />
 
                 <div className="relacionada-body">

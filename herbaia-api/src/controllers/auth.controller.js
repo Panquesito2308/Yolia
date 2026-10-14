@@ -1,515 +1,1805 @@
 const pool = require("../config/db");
-const transporter = require("../config/mailer");
+const resend = require("../config/resend"); 
+
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
+
+const {
+  OAuth2Client,
+} = require("google-auth-library");
+
 require("dotenv").config();
 
-const formatearUsuario = (usuario) => ({
-  id_usuario: usuario.id_usuario,
-  nombre: usuario.nombre,
-  email: usuario.email,
-  telefono: usuario.telefono,
-  avatar: usuario.avatar,
-  rol: usuario.rol,
-  es_premium: usuario.es_premium,
-  fecha_inicio_premium: usuario.fecha_inicio_premium,
-  fecha_fin_premium: usuario.fecha_fin_premium,
-});
+const googleClient =
+  new OAuth2Client(
+    process.env.GOOGLE_CLIENT_ID
+  );
 
-const registrarUsuario = async (req, res) => {
+/* =====================================================
+   FUNCIONES AUXILIARES
+===================================================== */
+
+/**
+ * Limpia un valor de texto.
+ */
+const limpiarTexto = (valor) => {
+  if (typeof valor !== "string") {
+    return "";
+  }
+
+  return valor.trim();
+};
+
+/**
+ * Normaliza una dirección de correo.
+ */
+const normalizarEmail = (valor) => {
+  return limpiarTexto(valor).toLowerCase();
+};
+
+/**
+ * Genera el token JWT utilizado por Yolia.
+ */
+const generarToken = (usuario) => {
+  return jwt.sign(
+    {
+      id_usuario:
+        usuario.id_usuario,
+
+      email:
+        usuario.email,
+
+      telefono:
+        usuario.telefono,
+
+      rol:
+        usuario.rol,
+
+      es_premium:
+        usuario.es_premium,
+    },
+    process.env.JWT_SECRET,
+    {
+      expiresIn: "7d",
+    }
+  );
+};
+
+/**
+ * Devuelve únicamente los datos públicos
+ * del usuario.
+ */
+const formatearUsuario = (usuario) => {
+  return {
+    id_usuario:
+      usuario.id_usuario,
+
+    nombre:
+      usuario.nombre,
+
+    email:
+      usuario.email,
+
+    telefono:
+      usuario.telefono,
+
+    avatar:
+      usuario.avatar,
+
+    rol:
+      usuario.rol,
+
+    estado:
+      usuario.estado || "activo",
+
+    es_premium:
+      usuario.es_premium,
+
+    fecha_inicio_premium:
+      usuario.fecha_inicio_premium,
+
+    fecha_fin_premium:
+      usuario.fecha_fin_premium,
+
+    proveedor_auth:
+      usuario.proveedor_auth ||
+      "local",
+  };
+};
+
+/**
+ * Comprueba que la cuenta no esté bloqueada.
+ */
+const verificarEstadoCuenta = (
+  usuario,
+  res
+) => {
+  if (
+    usuario.estado ===
+    "bloqueado"
+  ) {
+    res.status(403).json({
+      mensaje:
+        "Tu cuenta se encuentra bloqueada. Comunícate con el administrador.",
+    });
+
+    return false;
+  }
+
+  return true;
+};
+
+/* =====================================================
+   REGISTRO
+===================================================== */
+
+/**
+ * Registro tradicional con correo/teléfono
+ * y contraseña.
+ */
+const registrarUsuario = async (
+  req,
+  res
+) => {
   try {
-    const { nombre, email, telefono, password } = req.body;
+    const nombre =
+      limpiarTexto(
+        req.body?.nombre
+      );
 
-    if (!nombre || !password || (!email && !telefono)) {
-      return res.status(400).json({
-        mensaje: "Nombre, contraseña y al menos correo o teléfono son obligatorios",
-      });
+    const email =
+      normalizarEmail(
+        req.body?.email
+      );
+
+    const telefono =
+      limpiarTexto(
+        req.body?.telefono
+      );
+
+    const password =
+      typeof req.body?.password ===
+      "string"
+        ? req.body.password
+        : "";
+
+    if (
+      !nombre ||
+      !password ||
+      (!email && !telefono)
+    ) {
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "Nombre, contraseña y al menos email o teléfono son obligatorios",
+        });
+    }
+
+    if (nombre.length < 3) {
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "El nombre debe tener al menos 3 caracteres",
+        });
+    }
+
+    if (nombre.length > 120) {
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "El nombre no puede superar los 120 caracteres",
+        });
+    }
+
+    if (password.length < 6) {
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "La contraseña debe tener al menos 6 caracteres",
+        });
+    }
+
+    if (
+      email &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
+        email
+      )
+    ) {
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "El correo electrónico no es válido",
+        });
+    }
+
+    if (
+      telefono &&
+      !/^[0-9+\-\s()]{7,20}$/.test(
+        telefono
+      )
+    ) {
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "El número de teléfono no es válido",
+        });
     }
 
     if (email) {
-      const [correoExistente] = await pool.query(
-        "SELECT id_usuario FROM usuarios WHERE email = ?",
-        [email]
-      );
+      const [emailExistente] =
+        await pool.query(
+          `
+          SELECT
+            id_usuario
+          FROM usuarios
+          WHERE email = ?
+          LIMIT 1
+          `,
+          [email]
+        );
 
-      if (correoExistente.length > 0) {
-        return res.status(409).json({
-          mensaje: "Ya existe un usuario con ese correo",
-        });
+      if (
+        emailExistente.length > 0
+      ) {
+        return res
+          .status(409)
+          .json({
+            mensaje:
+              "Ya existe un usuario con ese correo",
+          });
       }
     }
 
     if (telefono) {
-      const [telefonoExistente] = await pool.query(
-        "SELECT id_usuario FROM usuarios WHERE telefono = ?",
-        [telefono]
-      );
+      const [telefonoExistente] =
+        await pool.query(
+          `
+          SELECT
+            id_usuario
+          FROM usuarios
+          WHERE telefono = ?
+          LIMIT 1
+          `,
+          [telefono]
+        );
 
-      if (telefonoExistente.length > 0) {
-        return res.status(409).json({
-          mensaje: "Ya existe un usuario con ese número de teléfono",
-        });
+      if (
+        telefonoExistente.length >
+        0
+      ) {
+        return res
+          .status(409)
+          .json({
+            mensaje:
+              "Ya existe un usuario con ese número de teléfono",
+          });
       }
     }
 
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash =
+      await bcrypt.hash(
+        password,
+        10
+      );
 
-    const [resultado] = await pool.query(
-      `
-      INSERT INTO usuarios (nombre, email, telefono, password, rol, es_premium)
-      VALUES (?, ?, ?, ?, 'usuario', 0)
-      `,
-      [nombre, email || null, telefono || null, passwordHash]
+    const [resultado] =
+      await pool.query(
+        `
+        INSERT INTO usuarios (
+          nombre,
+          email,
+          telefono,
+          password,
+          rol,
+          estado,
+          es_premium,
+          proveedor_auth
+        )
+        VALUES (
+          ?,
+          ?,
+          ?,
+          ?,
+          'usuario',
+          'activo',
+          0,
+          'local'
+        )
+        `,
+        [
+          nombre,
+          email || null,
+          telefono || null,
+          passwordHash,
+        ]
+      );
+
+    return res
+      .status(201)
+      .json({
+        mensaje:
+          "Usuario registrado correctamente",
+
+        id_usuario:
+          resultado.insertId,
+      });
+  } catch (error) {
+    console.error(
+      "Error al registrar usuario:",
+      error
     );
 
-    res.status(201).json({
-      mensaje: "Usuario registrado correctamente",
-      id_usuario: resultado.insertId,
-    });
-  } catch (error) {
-    console.error("Error al registrar usuario:", error);
-    res.status(500).json({
-      mensaje: "Error interno del servidor",
-    });
+    if (
+      error.code ===
+      "ER_DUP_ENTRY"
+    ) {
+      return res
+        .status(409)
+        .json({
+          mensaje:
+            "El correo o teléfono ya se encuentra registrado",
+        });
+    }
+
+    return res
+      .status(500)
+      .json({
+        mensaje:
+          "Error interno del servidor",
+      });
   }
 };
 
-const loginUsuario = async (req, res) => {
+/* =====================================================
+   LOGIN TRADICIONAL
+===================================================== */
+
+/**
+ * Inicio de sesión mediante correo o teléfono.
+ */
+const loginUsuario = async (
+  req,
+  res
+) => {
   try {
-    const { login, password } = req.body;
+    const login =
+      limpiarTexto(
+        req.body?.login
+      );
+
+    const password =
+      typeof req.body?.password ===
+      "string"
+        ? req.body.password
+        : "";
 
     if (!login || !password) {
-      return res.status(400).json({
-        mensaje: "Correo o teléfono y contraseña son obligatorios",
-      });
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "Correo o teléfono y contraseña son obligatorios",
+        });
     }
 
-    const [rows] = await pool.query(
-      `
-      SELECT 
-        id_usuario,
-        nombre,
-        email,
-        telefono,
-        password,
-        avatar,
-        rol,
-        es_premium,
-        fecha_inicio_premium,
-        fecha_fin_premium
-      FROM usuarios
-      WHERE email = ? OR telefono = ?
-      LIMIT 1
-      `,
-      [login, login]
-    );
+    const loginNormalizado =
+      login.includes("@")
+        ? login.toLowerCase()
+        : login;
+
+    const [rows] =
+      await pool.query(
+        `
+        SELECT
+          id_usuario,
+          nombre,
+          email,
+          telefono,
+          password,
+          avatar,
+          rol,
+          estado,
+          es_premium,
+          fecha_inicio_premium,
+          fecha_fin_premium,
+          google_id,
+          proveedor_auth
+        FROM usuarios
+        WHERE
+          email = ?
+          OR telefono = ?
+        LIMIT 1
+        `,
+        [
+          loginNormalizado,
+          loginNormalizado,
+        ]
+      );
 
     if (rows.length === 0) {
-      return res.status(401).json({
-        mensaje: "Credenciales inválidas",
-      });
+      return res
+        .status(401)
+        .json({
+          mensaje:
+            "Credenciales inválidas",
+        });
     }
 
     const usuario = rows[0];
 
-    const passwordValida = await bcrypt.compare(password, usuario.password);
+    if (
+      !verificarEstadoCuenta(
+        usuario,
+        res
+      )
+    ) {
+      return;
+    }
+
+    if (!usuario.password) {
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "Esta cuenta fue registrada con Google. Utiliza el botón «Continuar con Google».",
+        });
+    }
+
+    const passwordValida =
+      await bcrypt.compare(
+        password,
+        usuario.password
+      );
 
     if (!passwordValida) {
-      return res.status(401).json({
-        mensaje: "Credenciales inválidas",
-      });
+      return res
+        .status(401)
+        .json({
+          mensaje:
+            "Credenciales inválidas",
+        });
     }
 
-    const token = jwt.sign(
-      {
-        id_usuario: usuario.id_usuario,
-        email: usuario.email,
-        telefono: usuario.telefono,
-        rol: usuario.rol,
-        es_premium: usuario.es_premium,
-      },
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" }
+    const token =
+      generarToken(usuario);
+
+    return res
+      .status(200)
+      .json({
+        mensaje:
+          "Inicio de sesión correcto",
+
+        token,
+
+        usuario:
+          formatearUsuario(
+            usuario
+          ),
+      });
+  } catch (error) {
+    console.error(
+      "Error al iniciar sesión:",
+      error
     );
 
-    res.json({
-      mensaje: "Login correcto",
-      token,
-      usuario: formatearUsuario(usuario),
-    });
-  } catch (error) {
-    console.error("Error al iniciar sesión:", error);
-    res.status(500).json({
-      mensaje: "Error interno del servidor",
-    });
+    return res
+      .status(500)
+      .json({
+        mensaje:
+          "Error interno del servidor",
+      });
   }
 };
 
-const obtenerPerfil = async (req, res) => {
+/* =====================================================
+   LOGIN CON GOOGLE
+===================================================== */
+
+/**
+ * Registro o inicio de sesión con Google.
+ */
+const loginGoogle = async (
+  req,
+  res
+) => {
   try {
-    const [rows] = await pool.query(
-      `
-      SELECT 
-        id_usuario,
-        nombre,
-        email,
-        telefono,
-        avatar,
-        rol,
-        es_premium,
-        fecha_inicio_premium,
-        fecha_fin_premium
-      FROM usuarios
-      WHERE id_usuario = ?
-      LIMIT 1
-      `,
-      [req.usuario.id_usuario]
+    const credential =
+      limpiarTexto(
+        req.body?.credential
+      );
+
+    if (!credential) {
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "No se recibió la credencial de Google",
+        });
+    }
+
+    if (
+      !process.env.GOOGLE_CLIENT_ID
+    ) {
+      console.error(
+        "GOOGLE_CLIENT_ID no está definido en el archivo .env"
+      );
+
+      return res
+        .status(500)
+        .json({
+          mensaje:
+            "El inicio de sesión con Google no está configurado",
+        });
+    }
+
+    const ticket =
+      await googleClient.verifyIdToken({
+        idToken:
+          credential,
+
+        audience:
+          process.env
+            .GOOGLE_CLIENT_ID,
+      });
+
+    const payload =
+      ticket.getPayload();
+
+    if (!payload) {
+      return res
+        .status(401)
+        .json({
+          mensaje:
+            "La credencial de Google no es válida",
+        });
+    }
+
+    const googleId =
+      payload.sub;
+
+    const email =
+      normalizarEmail(
+        payload.email
+      );
+
+    const nombre =
+      limpiarTexto(
+        payload.name
+      ) ||
+      "Usuario de Google";
+
+    const avatar =
+      payload.picture || null;
+
+    const emailVerificado =
+      payload.email_verified;
+
+    if (
+      !googleId ||
+      !email ||
+      !emailVerificado
+    ) {
+      return res
+        .status(401)
+        .json({
+          mensaje:
+            "Google no proporcionó una cuenta válida y verificada",
+        });
+    }
+
+    /*
+     * Primero buscamos mediante google_id.
+     */
+    const [usuariosGoogle] =
+      await pool.query(
+        `
+        SELECT
+          id_usuario,
+          nombre,
+          email,
+          telefono,
+          password,
+          avatar,
+          rol,
+          estado,
+          es_premium,
+          fecha_inicio_premium,
+          fecha_fin_premium,
+          google_id,
+          proveedor_auth
+        FROM usuarios
+        WHERE google_id = ?
+        LIMIT 1
+        `,
+        [googleId]
+      );
+
+    let usuario =
+      usuariosGoogle[0];
+
+    /*
+     * Si no existe por Google ID,
+     * buscamos por email.
+     */
+    if (!usuario) {
+      const [usuariosEmail] =
+        await pool.query(
+          `
+          SELECT
+            id_usuario,
+            nombre,
+            email,
+            telefono,
+            password,
+            avatar,
+            rol,
+            estado,
+            es_premium,
+            fecha_inicio_premium,
+            fecha_fin_premium,
+            google_id,
+            proveedor_auth
+          FROM usuarios
+          WHERE email = ?
+          LIMIT 1
+          `,
+          [email]
+        );
+
+      usuario =
+        usuariosEmail[0];
+
+      /*
+       * Si el email ya existe,
+       * vinculamos Google.
+       */
+      if (usuario) {
+        if (
+          usuario.google_id &&
+          usuario.google_id !==
+            googleId
+        ) {
+          return res
+            .status(409)
+            .json({
+              mensaje:
+                "Este correo ya está vinculado con otra cuenta de Google",
+            });
+        }
+
+        await pool.query(
+          `
+          UPDATE usuarios
+          SET
+            google_id = ?,
+            proveedor_auth = 'google',
+            avatar =
+              COALESCE(
+                avatar,
+                ?
+              ),
+            updated_at = NOW()
+          WHERE id_usuario = ?
+          `,
+          [
+            googleId,
+            avatar,
+            usuario.id_usuario,
+          ]
+        );
+      } else {
+        /*
+         * Si no existe, creamos
+         * la cuenta automáticamente.
+         */
+        const [resultado] =
+          await pool.query(
+            `
+            INSERT INTO usuarios (
+              nombre,
+              email,
+              telefono,
+              password,
+              avatar,
+              rol,
+              estado,
+              es_premium,
+              google_id,
+              proveedor_auth
+            )
+            VALUES (
+              ?,
+              ?,
+              NULL,
+              NULL,
+              ?,
+              'usuario',
+              'activo',
+              0,
+              ?,
+              'google'
+            )
+            `,
+            [
+              nombre,
+              email,
+              avatar,
+              googleId,
+            ]
+          );
+
+        usuario = {
+          id_usuario:
+            resultado.insertId,
+        };
+      }
+    }
+
+    /*
+     * Recuperamos el usuario actualizado.
+     */
+    const [usuarioActualizado] =
+      await pool.query(
+        `
+        SELECT
+          id_usuario,
+          nombre,
+          email,
+          telefono,
+          avatar,
+          rol,
+          estado,
+          es_premium,
+          fecha_inicio_premium,
+          fecha_fin_premium,
+          google_id,
+          proveedor_auth
+        FROM usuarios
+        WHERE id_usuario = ?
+        LIMIT 1
+        `,
+        [
+          usuario.id_usuario,
+        ]
+      );
+
+    if (
+      usuarioActualizado.length ===
+      0
+    ) {
+      return res
+        .status(500)
+        .json({
+          mensaje:
+            "No se pudo recuperar la información del usuario",
+        });
+    }
+
+    usuario =
+      usuarioActualizado[0];
+
+    if (
+      !verificarEstadoCuenta(
+        usuario,
+        res
+      )
+    ) {
+      return;
+    }
+
+    const token =
+      generarToken(usuario);
+
+    return res
+      .status(200)
+      .json({
+        mensaje:
+          "Inicio de sesión con Google correcto",
+
+        token,
+
+        usuario:
+          formatearUsuario(
+            usuario
+          ),
+      });
+  } catch (error) {
+    console.error(
+      "Error al iniciar sesión con Google:",
+      error
     );
+
+    const mensajeError =
+      error?.message || "";
+
+    if (
+      mensajeError.includes(
+        "Wrong recipient"
+      ) ||
+      mensajeError.includes(
+        "Invalid token"
+      ) ||
+      mensajeError.includes(
+        "Token used too late"
+      ) ||
+      mensajeError.includes(
+        "No pem found"
+      ) ||
+      mensajeError.includes(
+        "Token used too early"
+      )
+    ) {
+      return res
+        .status(401)
+        .json({
+          mensaje:
+            "La credencial de Google es inválida o expiró",
+        });
+    }
+
+    return res
+      .status(500)
+      .json({
+        mensaje:
+          "No se pudo iniciar sesión con Google",
+      });
+  }
+};
+
+/* =====================================================
+   OBTENER PERFIL
+===================================================== */
+
+/**
+ * Obtiene el perfil del usuario autenticado.
+ */
+const obtenerPerfil = async (
+  req,
+  res
+) => {
+  try {
+    const idUsuario = Number(
+      req.usuario?.id_usuario
+    );
+
+    if (
+      !Number.isInteger(
+        idUsuario
+      ) ||
+      idUsuario <= 0
+    ) {
+      return res
+        .status(401)
+        .json({
+          mensaje:
+            "No se pudo identificar al usuario",
+        });
+    }
+
+    const [rows] =
+      await pool.query(
+        `
+        SELECT
+          id_usuario,
+          nombre,
+          email,
+          telefono,
+          avatar,
+          rol,
+          estado,
+          es_premium,
+          fecha_inicio_premium,
+          fecha_fin_premium,
+          proveedor_auth
+        FROM usuarios
+        WHERE id_usuario = ?
+        LIMIT 1
+        `,
+        [idUsuario]
+      );
 
     if (rows.length === 0) {
-      return res.status(404).json({
-        mensaje: "Usuario no encontrado",
-      });
+      return res
+        .status(404)
+        .json({
+          mensaje:
+            "Usuario no encontrado",
+        });
     }
 
-    res.json(formatearUsuario(rows[0]));
+    return res
+      .status(200)
+      .json(
+        formatearUsuario(
+          rows[0]
+        )
+      );
   } catch (error) {
-    console.error("Error al obtener perfil:", error);
-    res.status(500).json({
-      mensaje: "Error interno del servidor",
-    });
+    console.error(
+      "Error al obtener perfil:",
+      error
+    );
+
+    return res
+      .status(500)
+      .json({
+        mensaje:
+          "Error interno del servidor",
+      });
   }
 };
 
-const actualizarPerfil = async (req, res) => {
+/* =====================================================
+   ACTUALIZAR PERFIL
+===================================================== */
+
+/**
+ * Actualiza la información del perfil.
+ */
+const actualizarPerfil = async (
+  req,
+  res
+) => {
   try {
-    const id_usuario = req.usuario.id_usuario;
-    const { nombre, email, telefono } = req.body;
-
-    if (!nombre || !email) {
-      return res.status(400).json({
-        mensaje: "Nombre y correo son obligatorios",
-      });
-    }
-
-    const [correoExistente] = await pool.query(
-      `
-      SELECT id_usuario
-      FROM usuarios
-      WHERE email = ? AND id_usuario != ?
-      `,
-      [email, id_usuario]
+    const idUsuario = Number(
+      req.usuario?.id_usuario
     );
 
-    if (correoExistente.length > 0) {
-      return res.status(409).json({
-        mensaje: "Ese correo ya está en uso",
-      });
+    const nombre =
+      limpiarTexto(
+        req.body?.nombre
+      );
+
+    const email =
+      normalizarEmail(
+        req.body?.email
+      );
+
+    const telefono =
+      limpiarTexto(
+        req.body?.telefono
+      );
+
+    if (
+      !Number.isInteger(
+        idUsuario
+      ) ||
+      idUsuario <= 0
+    ) {
+      return res
+        .status(401)
+        .json({
+          mensaje:
+            "No se pudo identificar al usuario",
+        });
+    }
+
+    if (!nombre || !email) {
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "Nombre y correo son obligatorios",
+        });
+    }
+
+    if (nombre.length < 3) {
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "El nombre debe tener al menos 3 caracteres",
+        });
+    }
+
+    if (
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
+        email
+      )
+    ) {
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "El correo electrónico no es válido",
+        });
+    }
+
+    if (
+      telefono &&
+      !/^[0-9+\-\s()]{7,20}$/.test(
+        telefono
+      )
+    ) {
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "El número de teléfono no es válido",
+        });
+    }
+
+    const [emailExistente] =
+      await pool.query(
+        `
+        SELECT
+          id_usuario
+        FROM usuarios
+        WHERE
+          email = ?
+          AND id_usuario != ?
+        LIMIT 1
+        `,
+        [
+          email,
+          idUsuario,
+        ]
+      );
+
+    if (
+      emailExistente.length > 0
+    ) {
+      return res
+        .status(409)
+        .json({
+          mensaje:
+            "Ese correo ya está en uso",
+        });
     }
 
     if (telefono) {
-      const [telefonoExistente] = await pool.query(
-        `
-        SELECT id_usuario
-        FROM usuarios
-        WHERE telefono = ? AND id_usuario != ?
-        `,
-        [telefono, id_usuario]
-      );
+      const [telefonoExistente] =
+        await pool.query(
+          `
+          SELECT
+            id_usuario
+          FROM usuarios
+          WHERE
+            telefono = ?
+            AND id_usuario != ?
+          LIMIT 1
+          `,
+          [
+            telefono,
+            idUsuario,
+          ]
+        );
 
-      if (telefonoExistente.length > 0) {
-        return res.status(409).json({
-          mensaje: "Ese teléfono ya está en uso",
-        });
+      if (
+        telefonoExistente.length >
+        0
+      ) {
+        return res
+          .status(409)
+          .json({
+            mensaje:
+              "Ese teléfono ya está en uso",
+          });
       }
     }
 
     await pool.query(
       `
       UPDATE usuarios
-      SET nombre = ?, email = ?, telefono = ?
+      SET
+        nombre = ?,
+        email = ?,
+        telefono = ?,
+        updated_at = NOW()
       WHERE id_usuario = ?
       `,
-      [nombre, email, telefono || null, id_usuario]
-    );
-
-    const [rows] = await pool.query(
-      `
-      SELECT 
-        id_usuario,
+      [
         nombre,
         email,
-        telefono,
-        avatar,
-        rol,
-        es_premium,
-        fecha_inicio_premium,
-        fecha_fin_premium
-      FROM usuarios
-      WHERE id_usuario = ?
-      LIMIT 1
-      `,
-      [id_usuario]
+        telefono || null,
+        idUsuario,
+      ]
     );
 
-    res.json({
-      mensaje: "Perfil actualizado correctamente",
-      usuario: formatearUsuario(rows[0]),
-    });
-  } catch (error) {
-    console.error("Error al actualizar perfil:", error);
-    res.status(500).json({
-      mensaje: "Error interno del servidor",
-    });
-  }
-};
-
-const cambiarPassword = async (req, res) => {
-  try {
-    const id_usuario = req.usuario.id_usuario;
-    const { passwordActual, passwordNuevo } = req.body;
-
-    if (!passwordActual || !passwordNuevo) {
-      return res.status(400).json({
-        mensaje: "La contraseña actual y la nueva son obligatorias",
-      });
-    }
-
-    if (passwordNuevo.length < 6) {
-      return res.status(400).json({
-        mensaje: "La nueva contraseña debe tener al menos 6 caracteres",
-      });
-    }
-
-    const [rows] = await pool.query(
-      `
-      SELECT password
-      FROM usuarios
-      WHERE id_usuario = ?
-      LIMIT 1
-      `,
-      [id_usuario]
-    );
+    const [rows] =
+      await pool.query(
+        `
+        SELECT
+          id_usuario,
+          nombre,
+          email,
+          telefono,
+          avatar,
+          rol,
+          estado,
+          es_premium,
+          fecha_inicio_premium,
+          fecha_fin_premium,
+          proveedor_auth
+        FROM usuarios
+        WHERE id_usuario = ?
+        LIMIT 1
+        `,
+        [idUsuario]
+      );
 
     if (rows.length === 0) {
-      return res.status(404).json({
-        mensaje: "Usuario no encontrado",
-      });
+      return res
+        .status(404)
+        .json({
+          mensaje:
+            "Usuario no encontrado",
+        });
     }
 
-    const passwordValida = await bcrypt.compare(
-      passwordActual,
-      rows[0].password
+    return res
+      .status(200)
+      .json({
+        mensaje:
+          "Perfil actualizado correctamente",
+
+        usuario:
+          formatearUsuario(
+            rows[0]
+          ),
+      });
+  } catch (error) {
+    console.error(
+      "Error al actualizar perfil:",
+      error
     );
+
+    if (
+      error.code ===
+      "ER_DUP_ENTRY"
+    ) {
+      return res
+        .status(409)
+        .json({
+          mensaje:
+            "El correo o teléfono ya se encuentra registrado",
+        });
+    }
+
+    return res
+      .status(500)
+      .json({
+        mensaje:
+          "Error interno del servidor",
+      });
+  }
+};
+
+/* =====================================================
+   CAMBIAR CONTRASEÑA
+===================================================== */
+
+/**
+ * Cambia la contraseña de una cuenta local.
+ */
+const cambiarPassword = async (
+  req,
+  res
+) => {
+  try {
+    const idUsuario = Number(
+      req.usuario?.id_usuario
+    );
+
+    const passwordActual =
+      typeof req.body
+        ?.passwordActual ===
+      "string"
+        ? req.body.passwordActual
+        : "";
+
+    const passwordNuevo =
+      typeof req.body
+        ?.passwordNuevo ===
+      "string"
+        ? req.body.passwordNuevo
+        : "";
+
+    if (
+      !Number.isInteger(
+        idUsuario
+      ) ||
+      idUsuario <= 0
+    ) {
+      return res
+        .status(401)
+        .json({
+          mensaje:
+            "No se pudo identificar al usuario",
+        });
+    }
+
+    if (
+      !passwordActual ||
+      !passwordNuevo
+    ) {
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "La contraseña actual y la nueva son obligatorias",
+        });
+    }
+
+    if (
+      passwordNuevo.length < 6
+    ) {
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "La nueva contraseña debe tener al menos 6 caracteres",
+        });
+    }
+
+    const [rows] =
+      await pool.query(
+        `
+        SELECT
+          password,
+          proveedor_auth
+        FROM usuarios
+        WHERE id_usuario = ?
+        LIMIT 1
+        `,
+        [idUsuario]
+      );
+
+    if (rows.length === 0) {
+      return res
+        .status(404)
+        .json({
+          mensaje:
+            "Usuario no encontrado",
+        });
+    }
+
+    if (!rows[0].password) {
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "Tu cuenta utiliza Google y todavía no tiene una contraseña local.",
+        });
+    }
+
+    const passwordValida =
+      await bcrypt.compare(
+        passwordActual,
+        rows[0].password
+      );
 
     if (!passwordValida) {
-      return res.status(401).json({
-        mensaje: "La contraseña actual no es correcta",
-      });
+      return res
+        .status(401)
+        .json({
+          mensaje:
+            "La contraseña actual no es correcta",
+        });
     }
 
-    const passwordHash = await bcrypt.hash(passwordNuevo, 10);
+    const passwordHash =
+      await bcrypt.hash(
+        passwordNuevo,
+        10
+      );
 
     await pool.query(
       `
       UPDATE usuarios
-      SET password = ?
+      SET
+        password = ?,
+        updated_at = NOW()
       WHERE id_usuario = ?
       `,
-      [passwordHash, id_usuario]
+      [
+        passwordHash,
+        idUsuario,
+      ]
     );
 
-    res.json({
-      mensaje: "Contraseña actualizada correctamente",
-    });
+    return res
+      .status(200)
+      .json({
+        mensaje:
+          "Contraseña actualizada correctamente",
+      });
   } catch (error) {
-    console.error("Error al cambiar contraseña:", error);
-    res.status(500).json({
-      mensaje: "Error interno del servidor",
-    });
+    console.error(
+      "Error al cambiar contraseña:",
+      error
+    );
+
+    return res
+      .status(500)
+      .json({
+        mensaje:
+          "Error interno del servidor",
+      });
   }
 };
 
-const subirAvatar = async (req, res) => {
+/* =====================================================
+   AVATAR
+===================================================== */
+
+/**
+ * Sube o reemplaza el avatar del usuario.
+ */
+const subirAvatar = async (
+  req,
+  res
+) => {
   try {
-    const id_usuario = req.usuario.id_usuario;
+    const idUsuario = Number(
+      req.usuario?.id_usuario
+    );
+
+    if (
+      !Number.isInteger(
+        idUsuario
+      ) ||
+      idUsuario <= 0
+    ) {
+      return res
+        .status(401)
+        .json({
+          mensaje:
+            "No se pudo identificar al usuario",
+        });
+    }
 
     if (!req.file) {
-      return res.status(400).json({
-        mensaje: "Debes seleccionar una imagen",
-      });
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "Debes seleccionar una imagen",
+        });
     }
 
-    const avatar = req.file.filename;
+    const avatar =
+      req.file.filename;
 
     await pool.query(
       `
       UPDATE usuarios
-      SET avatar = ?
+      SET
+        avatar = ?,
+        updated_at = NOW()
       WHERE id_usuario = ?
       `,
-      [avatar, id_usuario]
-    );
-
-    const [rows] = await pool.query(
-      `
-      SELECT 
-        id_usuario,
-        nombre,
-        email,
-        telefono,
+      [
         avatar,
-        rol,
-        es_premium,
-        fecha_inicio_premium,
-        fecha_fin_premium
-      FROM usuarios
-      WHERE id_usuario = ?
-      LIMIT 1
-      `,
-      [id_usuario]
+        idUsuario,
+      ]
     );
 
-    res.json({
-      mensaje: "Avatar actualizado correctamente",
-      usuario: formatearUsuario(rows[0]),
-    });
+    const [rows] =
+      await pool.query(
+        `
+        SELECT
+          id_usuario,
+          nombre,
+          email,
+          telefono,
+          avatar,
+          rol,
+          estado,
+          es_premium,
+          fecha_inicio_premium,
+          fecha_fin_premium,
+          proveedor_auth
+        FROM usuarios
+        WHERE id_usuario = ?
+        LIMIT 1
+        `,
+        [idUsuario]
+      );
+
+    if (rows.length === 0) {
+      return res
+        .status(404)
+        .json({
+          mensaje:
+            "Usuario no encontrado",
+        });
+    }
+
+    return res
+      .status(200)
+      .json({
+        mensaje:
+          "Avatar actualizado correctamente",
+
+        usuario:
+          formatearUsuario(
+            rows[0]
+          ),
+      });
   } catch (error) {
-    console.error("Error al subir avatar:", error);
-    res.status(500).json({
-      mensaje: "Error interno del servidor",
-    });
+    console.error(
+      "Error al subir avatar:",
+      error
+    );
+
+    return res
+      .status(500)
+      .json({
+        mensaje:
+          "Error interno del servidor",
+      });
   }
 };
 
+/* =====================================================
+   RECUPERAR CONTRASEÑA
+===================================================== */
+
+/**
+ * Envía el enlace para restablecer la contraseña.
+ */
 const forgotPassword = async (req, res) => {
   try {
-    const { email } = req.body;
+    const email = normalizarEmail(
+      req.body?.email
+    );
 
     if (!email) {
-      return res.status(400).json({
-        mensaje: "El correo es obligatorio",
-      });
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "El correo es obligatorio",
+        });
     }
 
     const [rows] = await pool.query(
       `
-      SELECT id_usuario, nombre, email
-      FROM usuarios
-      WHERE email = ?
-      LIMIT 1
+        SELECT
+          id_usuario,
+          nombre,
+          email
+        FROM usuarios
+        WHERE email = ?
+        LIMIT 1
       `,
       [email]
     );
 
     if (rows.length === 0) {
-      return res.status(404).json({
-        mensaje: "No existe una cuenta con ese correo",
-      });
+      return res
+        .status(404)
+        .json({
+          mensaje:
+            "No existe una cuenta con ese correo",
+        });
     }
 
     const usuario = rows[0];
 
-    const token = crypto.randomBytes(32).toString("hex");
-    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+    const token = crypto
+      .randomBytes(32)
+      .toString("hex");
+
+    const expiresAt = new Date(
+      Date.now() + 15 * 60 * 1000
+    );
 
     await pool.query(
       `
-      INSERT INTO password_resets (id_usuario, token, expires_at)
-      VALUES (?, ?, ?)
+        INSERT INTO password_resets (
+          id_usuario,
+          token,
+          expires_at
+        )
+        VALUES (?, ?, ?)
       `,
-      [usuario.id_usuario, token, expiresAt]
+      [
+        usuario.id_usuario,
+        token,
+        expiresAt,
+      ]
     );
 
-    const resetLink = `${process.env.FRONTEND_URL}/reset-password/${token}`;
+    const frontendUrl = String(
+      process.env.FRONTEND_URL || ""
+    ).replace(/\/+$/, "");
 
-    await transporter.sendMail({
-      from: `"HerbaIA" <${process.env.EMAIL_USER}>`,
-      to: usuario.email,
-      subject: "Restablece tu contraseña - HerbaIA",
-      html: `
-        <div style="font-family: Montserrat, sans-serif; color: #214c37;">
-          <h2>Restablecer contraseña</h2>
-          <p>Hola ${usuario.nombre}, recibimos una solicitud para cambiar tu contraseña.</p>
-          <p>Haz clic en el siguiente enlace:</p>
-          <p>
-            <a href="${resetLink}" style="background:#2f6f4f;color:white;padding:12px 18px;border-radius:8px;text-decoration:none;">
-              Restablecer contraseña
-            </a>
-          </p>
-          <p>O copia este enlace:</p>
-          <p>${resetLink}</p>
-          <p>Este enlace expirará en 15 minutos.</p>
-          <p>Si no solicitaste esto, ignora este correo.</p>
-        </div>
-      `,
-    });
-
-    res.json({
-      mensaje:
-        "Te enviamos un enlace para restablecer tu contraseña al correo registrado.",
-    });
-  } catch (error) {
-    console.error("Error en forgotPassword:", error);
-    res.status(500).json({
-      mensaje: "Error interno del servidor",
-    });
-  }
-};
-
-const resetPassword = async (req, res) => {
-  try {
-    const { token, password } = req.body;
-
-    if (!token || !password) {
-      return res.status(400).json({
-        mensaje: "Token y nueva contraseña son obligatorios",
-      });
+    if (!frontendUrl) {
+      return res
+        .status(500)
+        .json({
+          mensaje:
+            "FRONTEND_URL no está configurado",
+        });
     }
 
-    const [rows] = await pool.query(
-      `
-      SELECT id_reset, id_usuario, expires_at, used
-      FROM password_resets
-      WHERE token = ?
-      LIMIT 1
-      `,
-      [token]
+    const resetLink =
+      `${frontendUrl}/reset-password/${token}`;
+
+    const { data, error } =
+      await resend.emails.send({
+        from:
+      "Yolia <no-reply@yolia.net>",
+
+        to: [usuario.email],
+
+        subject:
+          "Restablece tu contraseña - Yolia",
+
+        html: `
+          <div
+            style="
+              font-family: Arial, sans-serif;
+              color: #214c37;
+              max-width: 600px;
+              margin: auto;
+              padding: 24px;
+            "
+          >
+            <h2>
+              Restablecer contraseña
+            </h2>
+
+            <p>
+              Hola ${usuario.nombre},
+              recibimos una solicitud para
+              cambiar tu contraseña de Yolia.
+            </p>
+
+            <p>
+              Haz clic en el siguiente botón:
+            </p>
+
+            <p>
+              <a
+                href="${resetLink}"
+                style="
+                  display: inline-block;
+                  background: #2f6f4f;
+                  color: white;
+                  padding: 12px 18px;
+                  border-radius: 8px;
+                  text-decoration: none;
+                  font-weight: bold;
+                "
+              >
+                Restablecer contraseña
+              </a>
+            </p>
+
+            <p>
+              O copia este enlace en tu navegador:
+            </p>
+
+            <p>
+              ${resetLink}
+            </p>
+
+            <p>
+              Este enlace expirará en
+              15 minutos.
+            </p>
+
+            <p>
+              Si no solicitaste este cambio,
+              puedes ignorar este correo.
+            </p>
+
+            <hr
+              style="
+                border: none;
+                border-top: 1px solid #ddd;
+                margin-top: 30px;
+              "
+            />
+
+            <p
+              style="
+                color: #777;
+                font-size: 12px;
+              "
+            >
+              Yolia - Plantas medicinales
+            </p>
+          </div>
+        `,
+      });
+
+    if (error) {
+      console.error(
+        "Error de Resend:",
+        error
+      );
+
+      throw new Error(
+        error.message ||
+          "No fue posible enviar el correo"
+      );
+    }
+
+    console.log(
+      "Correo de recuperación enviado:",
+      data?.id
     );
 
-    if (rows.length === 0) {
-      return res.status(400).json({
-        mensaje: "Token inválido",
+    return res
+      .status(200)
+      .json({
+        mensaje:
+          "Te enviamos un enlace para restablecer tu contraseña al correo registrado.",
       });
+  } catch (error) {
+    console.error(
+      "Error en forgotPassword:",
+      error
+    );
+
+    return res
+      .status(500)
+      .json({
+        mensaje:
+          "Error interno del servidor",
+      });
+  }
+};
+/* =====================================================
+   RESTABLECER CONTRASEÑA
+===================================================== */
+
+/**
+ * Restablece la contraseña mediante token.
+ */
+const resetPassword = async (
+  req,
+  res
+) => {
+  let connection;
+
+  let transaccionIniciada =
+    false;
+
+  try {
+    const token =
+      limpiarTexto(
+        req.body?.token
+      );
+
+    const password =
+      typeof req.body?.password ===
+      "string"
+        ? req.body.password
+        : "";
+
+    if (!token || !password) {
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "Token y nueva contraseña son obligatorios",
+        });
+    }
+
+    if (password.length < 6) {
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "La nueva contraseña debe tener al menos 6 caracteres",
+        });
+    }
+
+    connection =
+      await pool.getConnection();
+
+    await connection
+      .beginTransaction();
+
+    transaccionIniciada =
+      true;
+
+    const [rows] =
+      await connection.query(
+        `
+        SELECT
+          id_reset,
+          id_usuario,
+          expires_at,
+          used
+        FROM password_resets
+        WHERE token = ?
+        LIMIT 1
+        FOR UPDATE
+        `,
+        [token]
+      );
+
+    if (rows.length === 0) {
+      await connection.rollback();
+
+      transaccionIniciada =
+        false;
+
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "Token inválido",
+        });
     }
 
     const reset = rows[0];
 
-    if (reset.used === 1) {
-      return res.status(400).json({
-        mensaje: "Este enlace ya fue utilizado",
-      });
+    if (
+      Number(reset.used) === 1
+    ) {
+      await connection.rollback();
+
+      transaccionIniciada =
+        false;
+
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "Este enlace ya fue utilizado",
+        });
     }
 
-    if (new Date(reset.expires_at) < new Date()) {
-      return res.status(400).json({
-        mensaje: "El enlace ya expiró",
-      });
+    if (
+      new Date(
+        reset.expires_at
+      ).getTime() <
+      Date.now()
+    ) {
+      await connection.rollback();
+
+      transaccionIniciada =
+        false;
+
+      return res
+        .status(400)
+        .json({
+          mensaje:
+            "El enlace ya expiró",
+        });
     }
 
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash =
+      await bcrypt.hash(
+        password,
+        10
+      );
 
-    await pool.query(
+    await connection.query(
       `
       UPDATE usuarios
-      SET password = ?
+      SET
+        password = ?,
+        proveedor_auth =
+          CASE
+            WHEN proveedor_auth = 'google'
+              THEN 'google'
+            ELSE 'local'
+          END,
+        updated_at = NOW()
       WHERE id_usuario = ?
       `,
-      [passwordHash, reset.id_usuario]
+      [
+        passwordHash,
+        reset.id_usuario,
+      ]
     );
 
-    await pool.query(
+    await connection.query(
       `
       UPDATE password_resets
       SET used = 1
@@ -518,20 +1808,58 @@ const resetPassword = async (req, res) => {
       [reset.id_reset]
     );
 
-    res.json({
-      mensaje: "Contraseña actualizada correctamente",
-    });
+    await connection.commit();
+
+    transaccionIniciada =
+      false;
+
+    return res
+      .status(200)
+      .json({
+        mensaje:
+          "Contraseña actualizada correctamente",
+      });
   } catch (error) {
-    console.error("Error en resetPassword:", error);
-    res.status(500).json({
-      mensaje: "Error interno del servidor",
-    });
+    if (
+      connection &&
+      transaccionIniciada
+    ) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error(
+          "Error al revertir restablecimiento:",
+          rollbackError
+        );
+      }
+    }
+
+    console.error(
+      "Error en resetPassword:",
+      error
+    );
+
+    return res
+      .status(500)
+      .json({
+        mensaje:
+          "Error interno del servidor",
+      });
+  } finally {
+    if (connection) {
+      connection.release();
+    }
   }
 };
+
+/* =====================================================
+   EXPORTACIONES
+===================================================== */
 
 module.exports = {
   registrarUsuario,
   loginUsuario,
+  loginGoogle,
   obtenerPerfil,
   actualizarPerfil,
   cambiarPassword,

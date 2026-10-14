@@ -5,6 +5,7 @@ const {
   obtenerCentros,
   crearCentro,
   actualizarCentro,
+  cambiarEstadoCentro,
 } = require("../controllers/admin.centros.controller");
 
 const {
@@ -20,5 +21,10 @@ router.get("/", obtenerCentros);
 router.post("/", crearCentro);
 
 router.put("/:id", actualizarCentro);
+
+router.patch(
+  "/:id/estado",
+  cambiarEstadoCentro
+);
 
 module.exports = router;

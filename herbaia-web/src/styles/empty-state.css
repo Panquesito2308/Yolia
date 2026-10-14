@@ -1,0 +1,34 @@
+.empty-container{
+
+    padding:80px 20px;
+
+    display:flex;
+    flex-direction:column;
+
+    align-items:center;
+
+    text-align:center;
+}
+
+.empty-container svg{
+
+    color:#6e8b74;
+
+    margin-bottom:18px;
+}
+
+.empty-container h2{
+
+    color:#2f4f38;
+
+    margin-bottom:10px;
+}
+
+.empty-container p{
+
+    color:#6f6f6f;
+
+    max-width:420px;
+
+    line-height:1.6;
+}

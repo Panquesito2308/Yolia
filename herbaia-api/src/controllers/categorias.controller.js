@@ -1,21 +1,32 @@
 const pool = require("../config/db");
 
+/**
+ * Obtiene todas las categorías activas
+ * ordenadas alfabéticamente.
+ */
 const obtenerCategorias = async (req, res) => {
   try {
-    const [rows] = await pool.query(`
-      SELECT 
+    const [categorias] = await pool.query(
+      `
+      SELECT
         id_categoria,
         nombre,
         descripcion
       FROM categorias
       ORDER BY nombre ASC
-    `);
+      `
+    );
 
-    res.json(rows);
+    return res.status(200).json(categorias);
   } catch (error) {
-    console.error("Error al obtener categorías:", error);
-    res.status(500).json({
-      mensaje: "Error interno del servidor"
+    console.error(
+      "Error al obtener categorías:",
+      error
+    );
+
+    return res.status(500).json({
+      mensaje:
+        "Ocurrió un error al obtener las categorías.",
     });
   }
 };

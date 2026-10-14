@@ -1,0 +1,718 @@
+/* =========================================
+   HISTORIAL DEL INVESTIGADOR
+========================================= */
+
+.history-hero {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 42px;
+  margin-bottom: 26px;
+  overflow: hidden;
+
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 28px;
+
+  background:
+    radial-gradient(
+      circle at top right,
+      rgba(255, 255, 255, 0.1),
+      transparent 34%
+    ),
+    linear-gradient(
+      135deg,
+      #174637 0%,
+      #245f49 65%,
+      #4a7d58 100%
+    );
+
+  box-shadow:
+    0 18px 45px
+    rgba(22, 70, 55, 0.22);
+}
+
+.history-hero::before,
+.history-hero::after {
+  position: absolute;
+
+  content: "";
+
+  border: 1px solid
+    rgba(255, 255, 255, 0.12);
+
+  border-radius: 50%;
+}
+
+.history-hero::before {
+  top: -80px;
+  right: -40px;
+
+  width: 260px;
+  height: 260px;
+}
+
+.history-hero::after {
+  right: 140px;
+  bottom: -90px;
+
+  width: 180px;
+  height: 180px;
+}
+
+.history-hero > * {
+  position: relative;
+  z-index: 2;
+}
+
+.history-hero h1 {
+  margin: 16px 0 12px;
+
+  color: #ffffff !important;
+
+  font-size:
+    clamp(2.2rem, 4vw, 3.5rem);
+
+  line-height: 1.05;
+}
+
+.history-hero p {
+  max-width: 700px;
+  margin: 0;
+
+  color:
+    rgba(255, 255, 255, 0.88)
+    !important;
+
+  font-size: 1rem;
+  line-height: 1.8;
+}
+
+.history-hero .invest-badge {
+  color: #f4d27a !important;
+
+  border:
+    1px solid
+    rgba(255, 255, 255, 0.12);
+
+  background:
+    rgba(255, 255, 255, 0.08);
+}
+
+.history-hero
+  .invest-refresh-button {
+  color: #184537 !important;
+  background: #ffffff !important;
+
+  box-shadow:
+    0 15px 35px
+    rgba(0, 0, 0, 0.18);
+}
+
+.history-hero
+  .invest-refresh-button svg {
+  color: #184537 !important;
+}
+
+/* =========================================
+   ESTADÍSTICAS
+========================================= */
+
+.history-stats {
+  display: grid;
+
+  grid-template-columns:
+    repeat(3, minmax(0, 1fr));
+
+  gap: 18px;
+
+  margin-bottom: 24px;
+}
+
+.history-stats article {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+
+  padding: 22px;
+
+  border: 1px solid #e2e9e5;
+  border-radius: 20px;
+
+  background: #ffffff;
+
+  box-shadow:
+    0 12px 35px
+    rgba(29, 62, 50, 0.07);
+
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.history-stats article:hover {
+  transform: translateY(-2px);
+
+  box-shadow:
+    0 17px 40px
+    rgba(29, 62, 50, 0.1);
+}
+
+.history-stat-icon {
+  display: grid;
+  place-items: center;
+
+  width: 50px;
+  height: 50px;
+
+  flex: 0 0 50px;
+
+  border-radius: 15px;
+}
+
+.history-stat-icon.total {
+  color: #315f4e;
+  background: #e8f2ed;
+}
+
+.history-stat-icon.approved {
+  color: #278158;
+  background: #e7f7ee;
+}
+
+.history-stat-icon.rejected {
+  color: #b6534c;
+  background: #fdeceb;
+}
+
+.history-stats span {
+  display: block;
+
+  margin-bottom: 3px;
+
+  color: #77837d;
+
+  font-size: 0.87rem;
+}
+
+.history-stats strong {
+  color: #1d4034;
+
+  font-size: 1.85rem;
+}
+
+/* =========================================
+   BARRA DE BÚSQUEDA Y FILTROS
+========================================= */
+
+.history-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+
+  padding: 18px;
+  margin-bottom: 20px;
+
+  border: 1px solid #e2e9e5;
+  border-radius: 20px;
+
+  background: #ffffff;
+}
+
+.history-toolbar
+  .invest-search-box {
+  flex: 1;
+}
+
+.history-filter {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+
+  min-width: 180px;
+
+  padding: 0 14px;
+
+  border: 1px solid #dce5e0;
+  border-radius: 13px;
+
+  background: #f9fbfa;
+}
+
+.history-filter svg {
+  color: #65756e;
+}
+
+.history-filter select {
+  width: 100%;
+
+  padding: 13px 0;
+
+  border: 0;
+  outline: 0;
+
+  color: #31473e;
+  background: transparent;
+
+  font: inherit;
+
+  cursor: pointer;
+}
+
+.history-clear-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+
+  padding: 12px 15px;
+
+  border: 1px solid #dfe6e2;
+  border-radius: 12px;
+
+  color: #5c6d65;
+  background: #ffffff;
+
+  font-weight: 700;
+
+  cursor: pointer;
+
+  transition:
+    color 0.2s ease,
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.history-clear-button:hover {
+  color: #315f4e;
+  border-color: #cddbd3;
+  background: #f2f7f4;
+}
+
+/* =========================================
+   LISTADO DEL HISTORIAL
+========================================= */
+
+.history-list {
+  display: grid;
+  gap: 18px;
+}
+
+.history-card {
+  display: grid;
+
+  grid-template-columns:
+    190px minmax(0, 1fr);
+
+  min-height: 260px;
+
+  overflow: hidden;
+
+  border: 1px solid #e1e9e5;
+  border-radius: 22px;
+
+  background: #ffffff;
+
+  box-shadow:
+    0 13px 35px
+    rgba(29, 62, 50, 0.07);
+
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.history-card:hover {
+  transform: translateY(-2px);
+
+  box-shadow:
+    0 18px 42px
+    rgba(29, 62, 50, 0.1);
+}
+
+/* =========================================
+   IMAGEN
+========================================= */
+
+.history-card-image {
+  min-height: 100%;
+
+  overflow: hidden;
+
+  background: #edf3ef;
+}
+
+.history-card-image img {
+  display: block;
+
+  width: 100%;
+  height: 100%;
+  min-height: 260px;
+
+  object-fit: cover;
+
+  transition:
+    transform 0.35s ease;
+}
+
+.history-card:hover
+  .history-card-image img {
+  transform: scale(1.035);
+}
+
+.history-image-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 9px;
+
+  min-height: 260px;
+  height: 100%;
+
+  color: #829088;
+}
+
+/* =========================================
+   CONTENIDO DE LA TARJETA
+========================================= */
+
+.history-card-content {
+  display: flex;
+  min-width: 0;
+
+  flex-direction: column;
+
+  padding: 22px 24px;
+}
+
+.history-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+
+  margin-bottom: 18px;
+}
+
+.history-status,
+.history-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.history-status {
+  padding: 7px 11px;
+
+  border-radius: 999px;
+
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.history-status.approved {
+  color: #24754f;
+  background: #e8f7ef;
+}
+
+.history-status.rejected {
+  color: #ad4943;
+  background: #fdecea;
+}
+
+.history-date {
+  color: #7a8781;
+
+  font-size: 0.82rem;
+}
+
+.history-card-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+
+  margin-bottom: 13px;
+}
+
+.history-card-title h2 {
+  margin: 0 0 4px;
+
+  color: #203f34;
+
+  font-size: 1.35rem;
+}
+
+.history-card-title p {
+  margin: 0;
+
+  color: #728079;
+
+  font-style: italic;
+}
+
+.history-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+
+  margin-bottom: 16px;
+}
+
+.history-tags span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  padding: 6px 10px;
+
+  border-radius: 999px;
+
+  color: #52675e;
+  background: #f1f6f3;
+
+  font-size: 0.77rem;
+  font-weight: 700;
+}
+
+/* =========================================
+   OBSERVACIONES
+========================================= */
+
+.history-observation {
+  padding: 13px 15px;
+  margin-bottom: 13px;
+
+  border-left:
+    4px solid #c59b4e;
+
+  border-radius:
+    8px 13px 13px 8px;
+
+  background: #fbf8f0;
+}
+
+.history-observation span {
+  display: block;
+
+  margin-bottom: 5px;
+
+  color: #8a6c2d;
+
+  font-size: 0.75rem;
+  font-weight: 800;
+
+  text-transform: uppercase;
+
+  letter-spacing: 0.04em;
+}
+
+.history-observation p {
+  display: -webkit-box;
+
+  margin: 0;
+
+  overflow: hidden;
+
+  color: #5c655f;
+
+  line-height: 1.55;
+
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.history-center {
+  margin: 0 0 15px;
+
+  color: #68766f;
+
+  font-size: 0.86rem;
+}
+
+.history-card
+  .invest-detail-button {
+  width: fit-content;
+
+  margin-top: auto;
+}
+
+/* =========================================
+   MODAL
+========================================= */
+
+.history-modal-status {
+  width: fit-content;
+
+  padding: 7px 12px;
+  margin: 15px 0 10px;
+
+  border-radius: 999px;
+
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.history-modal-status.aprobada {
+  color: #24754f;
+  background: #e8f7ef;
+}
+
+.history-modal-status.rechazada {
+  color: #ad4943;
+  background: #fdecea;
+}
+
+/* =========================================
+   SKELETON
+========================================= */
+
+.history-skeleton {
+  pointer-events: none;
+}
+
+.history-skeleton-image {
+  min-height: 260px;
+
+  background:
+    linear-gradient(
+      90deg,
+      #eef2ef 25%,
+      #f7f9f8 50%,
+      #eef2ef 75%
+    );
+
+  background-size: 200% 100%;
+
+  animation:
+    historyShimmer 1.4s infinite;
+}
+
+.history-skeleton
+  .history-card-content span {
+  display: block;
+
+  height: 18px;
+
+  margin-bottom: 15px;
+
+  border-radius: 8px;
+
+  background:
+    linear-gradient(
+      90deg,
+      #eef2ef 25%,
+      #f7f9f8 50%,
+      #eef2ef 75%
+    );
+
+  background-size: 200% 100%;
+
+  animation:
+    historyShimmer 1.4s infinite;
+}
+
+.history-skeleton
+  .history-card-content
+  span:nth-child(1) {
+  width: 28%;
+}
+
+.history-skeleton
+  .history-card-content
+  span:nth-child(2) {
+  width: 58%;
+  height: 25px;
+}
+
+.history-skeleton
+  .history-card-content
+  span:nth-child(3) {
+  width: 36%;
+}
+
+.history-skeleton
+  .history-card-content
+  span:nth-child(4) {
+  width: 100%;
+  height: 55px;
+}
+
+.history-skeleton
+  .history-card-content
+  span:nth-child(5) {
+  width: 32%;
+}
+
+@keyframes historyShimmer {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 900px) {
+  .history-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .history-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .history-filter {
+    width: 100%;
+  }
+
+  .history-card {
+    grid-template-columns:
+      145px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .history-hero {
+    align-items: stretch;
+    flex-direction: column;
+
+    padding: 24px;
+  }
+
+  .history-hero
+    .invest-refresh-button {
+    width: 100%;
+  }
+
+  .history-card {
+    grid-template-columns: 1fr;
+  }
+
+  .history-card-image img,
+  .history-image-placeholder {
+    min-height: 210px;
+    max-height: 250px;
+  }
+
+  .history-card-top {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .history-card-content {
+    padding: 19px;
+  }
+
+  .history-card
+    .invest-detail-button {
+    width: 100%;
+  }
+}

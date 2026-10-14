@@ -1,15 +1,31 @@
-import { useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import {
+  AlertCircle,
   Building2,
+  CheckCircle2,
   Mail,
-  Phone,
-  Users,
-  Plus,
   Pencil,
+  Phone,
+  Plus,
+  Power,
+  RefreshCw,
+  Search,
+  Users,
+  X,
+  XCircle,
 } from "lucide-react";
+
 import AdminLayout from "../../layouts/AdminLayout";
 import { obtenerToken } from "../../utils/auth";
+import { API_URL } from "../../config/api";
 import "../../styles/admin.css";
 
 type Centro = {
@@ -18,232 +34,1398 @@ type Centro = {
   institucion: string;
   correo_contacto: string;
   telefono: string;
-  activo: number;
+  activo: number | boolean;
   investigadores: number;
 };
 
+type FormCentro = {
+  nombre: string;
+  institucion: string;
+  correo_contacto: string;
+  telefono: string;
+};
+
+type RespuestaApi = {
+  mensaje?: string;
+  message?: string;
+  centro?: Centro;
+};
+
+type FiltroEstado =
+  | "todos"
+  | "activos"
+  | "inactivos";
+
+const REGEX_NOMBRE =
+  /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s.,()'-]+$/;
+
+const REGEX_CORREO =
+  /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+const REGEX_TELEFONO = /^\d{10}$/;
+
+const obtenerMensaje = (
+  data: RespuestaApi,
+  mensajePredeterminado: string
+): string => {
+  return (
+    data.mensaje ||
+    data.message ||
+    mensajePredeterminado
+  );
+};
+
+const leerRespuesta = async <T,>(
+  respuesta: Response
+): Promise<T> => {
+  try {
+    return (await respuesta.json()) as T;
+  } catch {
+    return {} as T;
+  }
+};
+
+const escaparHtml = (
+  valor: string
+): string => {
+  return valor
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+};
+
+const normalizarTexto = (
+  texto: string
+): string => {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+};
+
+const formatearTelefono = (
+  telefono: string
+): string => {
+  const numeros = telefono.replace(
+    /\D/g,
+    ""
+  );
+
+  if (numeros.length !== 10) {
+    return telefono;
+  }
+
+  return `${numeros.slice(
+    0,
+    3
+  )} ${numeros.slice(
+    3,
+    6
+  )} ${numeros.slice(6)}`;
+};
+
 export default function AdminCentros() {
+  const navigate = useNavigate();
   const token = obtenerToken();
 
-  const [centros, setCentros] = useState<Centro[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [centros, setCentros] =
+    useState<Centro[]>([]);
 
-  const cargarCentros = async () => {
-    try {
-      const res = await fetch(
-        "http://localhost:3000/api/admin/centros",
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+  const [loading, setLoading] =
+    useState(true);
 
-      const data = await res.json();
+  const [error, setError] =
+    useState("");
 
-      if (!res.ok) {
-        throw new Error(
-          data.mensaje || "No se pudieron cargar los centros"
-        );
+  const [busqueda, setBusqueda] =
+    useState("");
+
+  const [filtroEstado, setFiltroEstado] =
+    useState<FiltroEstado>("todos");
+
+  const [
+    actualizandoId,
+    setActualizandoId,
+  ] = useState<number | null>(null);
+
+  const [creando, setCreando] =
+    useState(false);
+
+  const cargarCentros =
+    useCallback(async (): Promise<void> => {
+      if (!token) {
+        navigate("/login", {
+          replace: true,
+        });
+
+        return;
       }
 
-      setCentros(data);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setLoading(false);
-    }
-  };
+      try {
+        setLoading(true);
+        setError("");
 
-  useEffect(() => {
-    cargarCentros();
-  }, []);
+        const respuesta = await fetch(
+          `${API_URL}/api/admin/centros`,
+          {
+            method: "GET",
+            headers: {
+              Authorization:
+                `Bearer ${token}`,
+            },
+          }
+        );
 
-  const nuevoCentro = async () => {
-    const { value: formValues } = await Swal.fire({
-      title: "Nuevo centro",
-      html: `
-        <input id="nombre" class="swal2-input" placeholder="Nombre">
-        <input id="institucion" class="swal2-input" placeholder="Institución">
-        <input id="correo" class="swal2-input" placeholder="Correo">
-        <input id="telefono" class="swal2-input" placeholder="Teléfono">
-      `,
-      focusConfirm: false,
-      showCancelButton: true,
-      confirmButtonText: "Guardar",
-      cancelButtonText: "Cancelar",
-      confirmButtonColor: "#4c5f4e",
-      cancelButtonColor: "#c6c0b3",
-
-      preConfirm: () => {
-        const nombre = (
-          document.getElementById("nombre") as HTMLInputElement
-        ).value.trim();
-
-        const institucion = (
-          document.getElementById("institucion") as HTMLInputElement
-        ).value.trim();
-
-        const correo_contacto = (
-          document.getElementById("correo") as HTMLInputElement
-        ).value.trim();
-
-        const telefono = (
-          document.getElementById("telefono") as HTMLInputElement
-        ).value.trim();
+        const data = await leerRespuesta<
+          Centro[] | RespuestaApi
+        >(respuesta);
 
         if (
-          !nombre ||
-          !institucion ||
-          !correo_contacto ||
-          !telefono
+          respuesta.status === 401 ||
+          respuesta.status === 403
         ) {
-          Swal.showValidationMessage(
-            "Todos los campos son obligatorios"
+          navigate("/login", {
+            replace: true,
+          });
+
+          return;
+        }
+
+        if (!respuesta.ok) {
+          throw new Error(
+            obtenerMensaje(
+              data as RespuestaApi,
+              "No se pudieron cargar los centros."
+            )
           );
+        }
+
+        setCentros(
+          Array.isArray(data)
+            ? data.map((centro) => ({
+                ...centro,
+                nombre:
+                  centro.nombre ||
+                  "Centro sin nombre",
+                institucion:
+                  centro.institucion ||
+                  "Institución no disponible",
+                correo_contacto:
+                  centro.correo_contacto ||
+                  "Sin correo registrado",
+                telefono:
+                  centro.telefono || "",
+                investigadores:
+                  Number(
+                    centro.investigadores
+                  ) || 0,
+                activo:
+                  Boolean(centro.activo),
+              }))
+            : []
+        );
+      } catch (errorCapturado: unknown) {
+        const mensaje =
+          errorCapturado instanceof Error
+            ? errorCapturado.message
+            : "No se pudieron cargar los centros.";
+
+        setError(mensaje);
+      } finally {
+        setLoading(false);
+      }
+    }, [navigate, token]);
+
+  useEffect(() => {
+    void cargarCentros();
+  }, [cargarCentros]);
+
+  const conteos = useMemo(() => {
+    const activos = centros.filter(
+      (centro) =>
+        Boolean(centro.activo)
+    ).length;
+
+    const investigadores =
+      centros.reduce(
+        (total, centro) =>
+          total +
+          (Number(
+            centro.investigadores
+          ) || 0),
+        0
+      );
+
+    return {
+      total: centros.length,
+      activos,
+      inactivos:
+        centros.length - activos,
+      investigadores,
+    };
+  }, [centros]);
+
+  const centrosFiltrados =
+    useMemo(() => {
+      const termino =
+        normalizarTexto(busqueda);
+
+      return centros.filter((centro) => {
+        const estaActivo =
+          Boolean(centro.activo);
+
+        const coincideEstado =
+          filtroEstado === "todos" ||
+          (filtroEstado === "activos" &&
+            estaActivo) ||
+          (filtroEstado ===
+            "inactivos" &&
+            !estaActivo);
+
+        if (!coincideEstado) {
           return false;
         }
 
-        return {
-          nombre,
-          institucion,
-          correo_contacto,
-          telefono,
-        };
-      },
-    });
+        if (!termino) {
+          return true;
+        }
 
-    if (!formValues) return;
+        const contenido =
+          normalizarTexto(
+            [
+              centro.nombre,
+              centro.institucion,
+              centro.correo_contacto,
+              centro.telefono,
+            ].join(" ")
+          );
+
+        return contenido.includes(
+          termino
+        );
+      });
+    }, [
+      busqueda,
+      centros,
+      filtroEstado,
+    ]);
+
+  const hayFiltrosActivos =
+    busqueda.trim() !== "" ||
+    filtroEstado !== "todos";
+
+  const limpiarFiltros = (): void => {
+    setBusqueda("");
+    setFiltroEstado("todos");
+  };
+
+  const solicitarDatosCentro = async (
+    centro?: Centro
+  ): Promise<FormCentro | null> => {
+    const nombreInicial =
+      centro?.nombre ?? "";
+
+    const institucionInicial =
+      centro?.institucion ?? "";
+
+    const correoInicial =
+      centro?.correo_contacto ?? "";
+
+    const telefonoInicial = (
+      centro?.telefono ?? ""
+    )
+      .replace(/\D/g, "")
+      .slice(0, 10);
+
+    const resultado =
+      await Swal.fire<FormCentro>({
+        title: centro
+          ? "Editar centro"
+          : "Nuevo centro",
+
+        html: `
+          <div class="yolia-center-modal-form">
+            <div class="yolia-center-modal-field">
+              <label for="swal-centro-nombre">
+                Nombre del centro
+              </label>
+
+              <input
+                id="swal-centro-nombre"
+                class="swal2-input"
+                type="text"
+                maxlength="150"
+                autocomplete="organization"
+                placeholder="Centro de Investigación Botánica"
+                value="${escaparHtml(
+                  nombreInicial
+                )}"
+              >
+            </div>
+
+            <div class="yolia-center-modal-field">
+              <label for="swal-centro-institucion">
+                Institución
+              </label>
+
+              <input
+                id="swal-centro-institucion"
+                class="swal2-input"
+                type="text"
+                maxlength="150"
+                autocomplete="organization"
+                placeholder="Universidad Tecnológica de la Selva"
+                value="${escaparHtml(
+                  institucionInicial
+                )}"
+              >
+            </div>
+
+            <div class="yolia-center-modal-field">
+              <label for="swal-centro-correo">
+                Correo de contacto
+              </label>
+
+              <input
+                id="swal-centro-correo"
+                class="swal2-input"
+                type="email"
+                maxlength="150"
+                autocomplete="email"
+                placeholder="centro@institucion.edu.mx"
+                value="${escaparHtml(
+                  correoInicial
+                )}"
+              >
+            </div>
+
+            <div class="yolia-center-modal-field">
+              <label for="swal-centro-telefono">
+                Teléfono
+              </label>
+
+              <input
+                id="swal-centro-telefono"
+                class="swal2-input"
+                type="tel"
+                maxlength="10"
+                inputmode="numeric"
+                autocomplete="tel"
+                placeholder="9191234567"
+                value="${escaparHtml(
+                  telefonoInicial
+                )}"
+              >
+            </div>
+          </div>
+        `,
+
+        focusConfirm: false,
+        showCancelButton: true,
+
+        confirmButtonText: centro
+          ? "Guardar cambios"
+          : "Crear centro",
+
+        cancelButtonText: "Cancelar",
+        confirmButtonColor: "#355f4d",
+        cancelButtonColor: "#7f8984",
+
+        customClass: {
+          popup: "yolia-modal",
+          title: "yolia-modal-title",
+        },
+
+        didOpen: () => {
+          const inputTelefono =
+            document.getElementById(
+              "swal-centro-telefono"
+            ) as HTMLInputElement | null;
+
+          inputTelefono?.addEventListener(
+            "input",
+            () => {
+              inputTelefono.value =
+                inputTelefono.value
+                  .replace(/\D/g, "")
+                  .slice(0, 10);
+            }
+          );
+        },
+
+        preConfirm: () => {
+          const nombre =
+            (
+              document.getElementById(
+                "swal-centro-nombre"
+              ) as HTMLInputElement | null
+            )?.value.trim() ?? "";
+
+          const institucion =
+            (
+              document.getElementById(
+                "swal-centro-institucion"
+              ) as HTMLInputElement | null
+            )?.value.trim() ?? "";
+
+          const correoContacto =
+            (
+              document.getElementById(
+                "swal-centro-correo"
+              ) as HTMLInputElement | null
+            )?.value
+              .trim()
+              .toLowerCase() ?? "";
+
+          const telefono =
+            (
+              document.getElementById(
+                "swal-centro-telefono"
+              ) as HTMLInputElement | null
+            )?.value
+              .replace(/\D/g, "")
+              .trim() ?? "";
+
+          if (
+            !nombre ||
+            !institucion ||
+            !correoContacto ||
+            !telefono
+          ) {
+            Swal.showValidationMessage(
+              "Todos los campos son obligatorios."
+            );
+
+            return false;
+          }
+
+          if (nombre.length < 3) {
+            Swal.showValidationMessage(
+              "El nombre del centro debe tener al menos 3 caracteres."
+            );
+
+            return false;
+          }
+
+          if (
+            !REGEX_NOMBRE.test(nombre)
+          ) {
+            Swal.showValidationMessage(
+              "El nombre solo puede contener letras y signos permitidos."
+            );
+
+            return false;
+          }
+
+          if (
+            institucion.length < 3
+          ) {
+            Swal.showValidationMessage(
+              "La institución debe tener al menos 3 caracteres."
+            );
+
+            return false;
+          }
+
+          if (
+            !REGEX_NOMBRE.test(
+              institucion
+            )
+          ) {
+            Swal.showValidationMessage(
+              "La institución solo puede contener letras y signos permitidos."
+            );
+
+            return false;
+          }
+
+          if (
+            !REGEX_CORREO.test(
+              correoContacto
+            )
+          ) {
+            Swal.showValidationMessage(
+              "Escribe un correo electrónico válido."
+            );
+
+            return false;
+          }
+
+          if (
+            !REGEX_TELEFONO.test(
+              telefono
+            )
+          ) {
+            Swal.showValidationMessage(
+              "El teléfono debe contener exactamente 10 números."
+            );
+
+            return false;
+          }
+
+          return {
+            nombre,
+            institucion,
+            correo_contacto:
+              correoContacto,
+            telefono,
+          };
+        },
+      });
+
+    return resultado.value ?? null;
+  };
+
+  const nuevoCentro =
+    async (): Promise<void> => {
+      const formValues =
+        await solicitarDatosCentro();
+
+      if (!formValues || !token) {
+        return;
+      }
+
+      try {
+        setCreando(true);
+
+        const respuesta = await fetch(
+          `${API_URL}/api/admin/centros`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type":
+                "application/json",
+              Authorization:
+                `Bearer ${token}`,
+            },
+            body: JSON.stringify(
+              formValues
+            ),
+          }
+        );
+
+        const data =
+          await leerRespuesta<RespuestaApi>(
+            respuesta
+          );
+
+        if (
+          respuesta.status === 401 ||
+          respuesta.status === 403
+        ) {
+          navigate("/login", {
+            replace: true,
+          });
+
+          return;
+        }
+
+        if (!respuesta.ok) {
+          throw new Error(
+            obtenerMensaje(
+              data,
+              "No se pudo crear el centro."
+            )
+          );
+        }
+
+        await cargarCentros();
+
+        void Swal.fire({
+          toast: true,
+          position: "top-end",
+          icon: "success",
+          title:
+            "Centro creado correctamente",
+          showConfirmButton: false,
+          timer: 2200,
+          timerProgressBar: true,
+          background: "#ffffff",
+          color: "#173f32",
+        });
+      } catch (
+        errorCapturado: unknown
+      ) {
+        const mensaje =
+          errorCapturado instanceof Error
+            ? errorCapturado.message
+            : "No se pudo crear el centro.";
+
+        await Swal.fire({
+          title:
+            "No se pudo crear el centro",
+          text: mensaje,
+          icon: "error",
+          confirmButtonColor: "#b85c50",
+        });
+      } finally {
+        setCreando(false);
+      }
+    };
+
+  const editarCentro = async (
+    centro: Centro
+  ): Promise<void> => {
+    const formValues =
+      await solicitarDatosCentro(centro);
+
+    if (!formValues || !token) {
+      return;
+    }
 
     try {
-      const res = await fetch(
-        "http://localhost:3000/api/admin/centros",
+      setActualizandoId(
+        centro.id_centro
+      );
+
+      const respuesta = await fetch(
+        `${API_URL}/api/admin/centros/${centro.id_centro}`,
         {
-          method: "POST",
+          method: "PUT",
           headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
+            "Content-Type":
+              "application/json",
+            Authorization:
+              `Bearer ${token}`,
           },
-          body: JSON.stringify(formValues),
+          body: JSON.stringify(
+            formValues
+          ),
         }
       );
 
-      const data = await res.json();
+      const data =
+        await leerRespuesta<RespuestaApi>(
+          respuesta
+        );
 
-      if (!res.ok) {
+      if (
+        respuesta.status === 401 ||
+        respuesta.status === 403
+      ) {
+        navigate("/login", {
+          replace: true,
+        });
+
+        return;
+      }
+
+      if (!respuesta.ok) {
         throw new Error(
-          data.mensaje || "No se pudo crear el centro"
+          obtenerMensaje(
+            data,
+            "No se pudo actualizar el centro."
+          )
         );
       }
 
-      await cargarCentros();
+      setCentros(
+        (centrosActuales) =>
+          centrosActuales.map(
+            (centroActual) =>
+              centroActual.id_centro ===
+              centro.id_centro
+                ? {
+                    ...centroActual,
+                    ...formValues,
+                  }
+                : centroActual
+          )
+      );
 
-      Swal.fire({
+      void Swal.fire({
+        toast: true,
+        position: "top-end",
         icon: "success",
-        title: "Centro creado",
-        timer: 1300,
+        title:
+          "Centro actualizado correctamente",
         showConfirmButton: false,
+        timer: 2200,
+        timerProgressBar: true,
+        background: "#ffffff",
+        color: "#173f32",
       });
-    } catch (error: any) {
-      Swal.fire({
-        title: "Ocurrió un problema",
-        text: error.message || "No se pudo crear el centro",
+    } catch (
+      errorCapturado: unknown
+    ) {
+      const mensaje =
+        errorCapturado instanceof Error
+          ? errorCapturado.message
+          : "No se pudo actualizar el centro.";
+
+      await Swal.fire({
+        title:
+          "No se pudo actualizar",
+        text: mensaje,
         icon: "error",
         confirmButtonColor: "#b85c50",
       });
+    } finally {
+      setActualizandoId(null);
+    }
+  };
+
+  const cambiarEstadoCentro = async (
+    centro: Centro
+  ): Promise<void> => {
+    const estaActivo =
+      Boolean(centro.activo);
+
+    const resultado =
+      await Swal.fire({
+        title: estaActivo
+          ? "¿Desactivar centro?"
+          : "¿Activar centro?",
+
+        html: estaActivo
+          ? `<strong>${escaparHtml(
+              centro.nombre
+            )}</strong> dejará de operar temporalmente.`
+          : `<strong>${escaparHtml(
+              centro.nombre
+            )}</strong> volverá a estar disponible.`,
+
+        icon: "warning",
+        showCancelButton: true,
+
+        confirmButtonText: estaActivo
+          ? "Sí, desactivar"
+          : "Sí, activar",
+
+        cancelButtonText: "Cancelar",
+
+        confirmButtonColor: estaActivo
+          ? "#b85c50"
+          : "#355f4d",
+
+        cancelButtonColor: "#7f8984",
+        reverseButtons: true,
+      });
+
+    if (
+      !resultado.isConfirmed ||
+      !token
+    ) {
+      return;
+    }
+
+    try {
+      setActualizandoId(
+        centro.id_centro
+      );
+
+      const respuesta = await fetch(
+        `${API_URL}/api/admin/centros/${centro.id_centro}/estado`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type":
+              "application/json",
+            Authorization:
+              `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            activo: estaActivo ? 0 : 1,
+          }),
+        }
+      );
+
+      const data =
+        await leerRespuesta<RespuestaApi>(
+          respuesta
+        );
+
+      if (
+        respuesta.status === 401 ||
+        respuesta.status === 403
+      ) {
+        navigate("/login", {
+          replace: true,
+        });
+
+        return;
+      }
+
+      if (!respuesta.ok) {
+        throw new Error(
+          obtenerMensaje(
+            data,
+            "No se pudo cambiar el estado del centro."
+          )
+        );
+      }
+
+      setCentros(
+        (centrosActuales) =>
+          centrosActuales.map(
+            (centroActual) =>
+              centroActual.id_centro ===
+              centro.id_centro
+                ? {
+                    ...centroActual,
+                    activo: !estaActivo,
+                  }
+                : centroActual
+          )
+      );
+
+      void Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "success",
+        title: estaActivo
+          ? "Centro desactivado"
+          : "Centro activado",
+        showConfirmButton: false,
+        timer: 2200,
+        timerProgressBar: true,
+        background: "#ffffff",
+        color: "#173f32",
+      });
+    } catch (
+      errorCapturado: unknown
+    ) {
+      const mensaje =
+        errorCapturado instanceof Error
+          ? errorCapturado.message
+          : "No se pudo cambiar el estado.";
+
+      await Swal.fire({
+        title:
+          "No se pudo cambiar el estado",
+        text: mensaje,
+        icon: "error",
+        confirmButtonColor: "#b85c50",
+      });
+    } finally {
+      setActualizandoId(null);
     }
   };
 
   return (
     <AdminLayout>
-      <section className="admin-dashboard-header">
-        <div>
-          <span className="admin-page-kicker">
-            Centros científicos
-          </span>
+      <div className="yolia-centers-page">
+        <section className="yolia-page-header">
+          <div>
+            <span className="yolia-page-kicker">
+              <Building2 size={14} />
+              Red científica
+            </span>
 
-          <h1>Centros de investigación</h1>
+            <h1>
+              Centros de investigación
+            </h1>
 
-          <p>
-            Gestiona las instituciones encargadas de validar
-            la información científica.
-          </p>
+            <p>
+              Administra las instituciones
+              encargadas de validar la
+              información científica
+              publicada en Yolia.
+            </p>
+          </div>
+
+          <div className="yolia-page-header-actions">
+            <button
+              type="button"
+              className="yolia-outline-button"
+              disabled={loading}
+              onClick={() => {
+                void cargarCentros();
+              }}
+            >
+              <RefreshCw
+                size={17}
+                className={
+                  loading
+                    ? "admin-spin"
+                    : ""
+                }
+              />
+
+              {loading
+                ? "Actualizando"
+                : "Actualizar"}
+            </button>
+
+            <button
+              type="button"
+              className="yolia-primary-action"
+              disabled={creando}
+              onClick={() => {
+                void nuevoCentro();
+              }}
+            >
+              {creando ? (
+                <RefreshCw
+                  size={18}
+                  className="admin-spin"
+                />
+              ) : (
+                <Plus size={18} />
+              )}
+
+              {creando
+                ? "Creando"
+                : "Nuevo centro"}
+            </button>
+          </div>
+        </section>
+
+        <section className="yolia-centers-summary">
+          <CenterSummaryCard
+            icon={<Building2 size={21} />}
+            label="Centros registrados"
+            value={conteos.total}
+            variant="total"
+          />
+
+          <CenterSummaryCard
+            icon={
+              <CheckCircle2 size={21} />
+            }
+            label="Centros activos"
+            value={conteos.activos}
+            variant="active"
+          />
+
+          <CenterSummaryCard
+            icon={<XCircle size={21} />}
+            label="Centros inactivos"
+            value={conteos.inactivos}
+            variant="inactive"
+          />
+
+          <CenterSummaryCard
+            icon={<Users size={21} />}
+            label="Investigadores"
+            value={
+              conteos.investigadores
+            }
+            variant="researchers"
+          />
+        </section>
+
+        <section className="yolia-centers-toolbar">
+          <div className="yolia-search-field">
+            <Search size={18} />
+
+            <input
+              type="search"
+              placeholder="Buscar centro, institución, correo o teléfono..."
+              value={busqueda}
+              aria-label="Buscar centros"
+              onChange={(evento) =>
+                setBusqueda(
+                  evento.target.value
+                )
+              }
+            />
+
+            {busqueda && (
+              <button
+                type="button"
+                aria-label="Limpiar búsqueda"
+                onClick={() =>
+                  setBusqueda("")
+                }
+              >
+                <X size={16} />
+              </button>
+            )}
+          </div>
+
+          <div className="yolia-center-filters">
+            <button
+              type="button"
+              className={
+                filtroEstado === "todos"
+                  ? "active"
+                  : ""
+              }
+              onClick={() =>
+                setFiltroEstado("todos")
+              }
+            >
+              Todos
+            </button>
+
+            <button
+              type="button"
+              className={
+                filtroEstado === "activos"
+                  ? "active"
+                  : ""
+              }
+              onClick={() =>
+                setFiltroEstado("activos")
+              }
+            >
+              Activos
+            </button>
+
+            <button
+              type="button"
+              className={
+                filtroEstado ===
+                "inactivos"
+                  ? "active"
+                  : ""
+              }
+              onClick={() =>
+                setFiltroEstado(
+                  "inactivos"
+                )
+              }
+            >
+              Inactivos
+            </button>
+          </div>
+        </section>
+
+        <section className="yolia-centers-results">
+          <div className="yolia-results-heading">
+            <div>
+              <h2>
+                Instituciones registradas
+              </h2>
+
+              <p>
+                {centrosFiltrados.length}{" "}
+                {centrosFiltrados.length ===
+                1
+                  ? "centro encontrado"
+                  : "centros encontrados"}
+              </p>
+            </div>
+
+            {hayFiltrosActivos && (
+              <button
+                type="button"
+                className="yolia-clear-filters"
+                onClick={limpiarFiltros}
+              >
+                <X size={15} />
+                Limpiar filtros
+              </button>
+            )}
+          </div>
+
+          {loading ? (
+            <CentersSkeleton />
+          ) : error ? (
+            <CentersFeedback
+              icon={
+                <AlertCircle size={30} />
+              }
+              variant="error"
+              title="No se pudieron cargar los centros"
+              description={error}
+              action={
+                <button
+                  type="button"
+                  className="yolia-primary-action"
+                  onClick={() => {
+                    void cargarCentros();
+                  }}
+                >
+                  <RefreshCw size={17} />
+                  Intentar nuevamente
+                </button>
+              }
+            />
+          ) : centros.length === 0 ? (
+            <CentersFeedback
+              icon={<Building2 size={30} />}
+              title="Todavía no hay centros"
+              description="Registra el primer centro de investigación para comenzar a construir la red científica."
+              action={
+                <button
+                  type="button"
+                  className="yolia-primary-action"
+                  onClick={() => {
+                    void nuevoCentro();
+                  }}
+                >
+                  <Plus size={17} />
+                  Registrar centro
+                </button>
+              }
+            />
+          ) : centrosFiltrados.length ===
+            0 ? (
+            <CentersFeedback
+              icon={<Search size={30} />}
+              title="No encontramos coincidencias"
+              description="Prueba con otro término o selecciona un estado diferente."
+              action={
+                <button
+                  type="button"
+                  className="yolia-outline-button"
+                  onClick={limpiarFiltros}
+                >
+                  <X size={16} />
+                  Limpiar filtros
+                </button>
+              }
+            />
+          ) : (
+            <div className="yolia-centers-grid">
+              {centrosFiltrados.map(
+                (centro) => (
+                  <CenterCard
+                    key={centro.id_centro}
+                    centro={centro}
+                    actualizando={
+                      actualizandoId ===
+                      centro.id_centro
+                    }
+                    onEdit={() => {
+                      void editarCentro(
+                        centro
+                      );
+                    }}
+                    onToggle={() => {
+                      void cambiarEstadoCentro(
+                        centro
+                      );
+                    }}
+                  />
+                )
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+    </AdminLayout>
+  );
+}
+
+type CenterSummaryCardProps = {
+  icon: ReactNode;
+  label: string;
+  value: number;
+  variant:
+    | "total"
+    | "active"
+    | "inactive"
+    | "researchers";
+};
+
+function CenterSummaryCard({
+  icon,
+  label,
+  value,
+  variant,
+}: CenterSummaryCardProps) {
+  return (
+    <article
+      className={`yolia-center-summary-card ${variant}`}
+    >
+      <div>{icon}</div>
+
+      <span>{label}</span>
+
+      <strong>{value}</strong>
+    </article>
+  );
+}
+
+type CenterCardProps = {
+  centro: Centro;
+  actualizando: boolean;
+  onEdit: () => void;
+  onToggle: () => void;
+};
+
+function CenterCard({
+  centro,
+  actualizando,
+  onEdit,
+  onToggle,
+}: CenterCardProps) {
+  const estaActivo =
+    Boolean(centro.activo);
+
+  const totalInvestigadores =
+    Number(centro.investigadores) || 0;
+
+  return (
+    <article
+      className={`yolia-center-card ${
+        estaActivo ? "" : "inactive"
+      }`}
+    >
+      <div className="yolia-center-card-header">
+        <div className="yolia-center-icon">
+          <Building2 size={23} />
         </div>
 
-        <button
-          className="admin-primary-btn"
-          onClick={nuevoCentro}
+        <span
+          className={`yolia-center-status ${
+            estaActivo
+              ? "active"
+              : "inactive"
+          }`}
         >
-          <Plus size={18} />
-          Nuevo centro
+          {estaActivo
+            ? "Activo"
+            : "Inactivo"}
+        </span>
+      </div>
+
+      <div className="yolia-center-identity">
+        <span>
+          Centro de investigación
+        </span>
+
+        <h3>{centro.nombre}</h3>
+
+        <p>{centro.institucion}</p>
+      </div>
+
+      <div className="yolia-center-contact-list">
+        <CenterInfoItem
+          icon={<Mail size={16} />}
+          label="Correo"
+          value={centro.correo_contacto}
+        />
+
+        <CenterInfoItem
+          icon={<Phone size={16} />}
+          label="Teléfono"
+          value={formatearTelefono(
+            centro.telefono
+          )}
+        />
+
+        <CenterInfoItem
+          icon={<Users size={16} />}
+          label="Equipo científico"
+          value={`${totalInvestigadores} ${
+            totalInvestigadores === 1
+              ? "investigador"
+              : "investigadores"
+          }`}
+        />
+      </div>
+
+      <div className="yolia-center-card-actions">
+        <button
+          type="button"
+          className="edit"
+          disabled={actualizando}
+          onClick={onEdit}
+        >
+          <Pencil size={16} />
+          Editar
         </button>
-      </section>
 
-      <section className="admin-dashboard-card">
-        {loading ? (
-          <p className="admin-muted">
-            Cargando centros...
-          </p>
-        ) : centros.length === 0 ? (
-          <p className="admin-muted">
-            No hay centros registrados.
-          </p>
-        ) : (
-          <div className="admin-centros-grid">
-            {centros.map((centro) => (
-              <article
-                key={centro.id_centro}
-                className="admin-centro-card"
-              >
-                <div className="admin-centro-icon">
-                  <Building2 size={28} />
-                </div>
+        <button
+          type="button"
+          className={
+            estaActivo
+              ? "deactivate"
+              : "activate"
+          }
+          disabled={actualizando}
+          onClick={onToggle}
+        >
+          {actualizando ? (
+            <RefreshCw
+              size={16}
+              className="admin-spin"
+            />
+          ) : (
+            <Power size={16} />
+          )}
 
-                <h3>{centro.nombre}</h3>
+          {actualizando
+            ? "Actualizando"
+            : estaActivo
+              ? "Desactivar"
+              : "Activar"}
+        </button>
+      </div>
+    </article>
+  );
+}
 
-                <span className="admin-centro-inst">
-                  {centro.institucion}
-                </span>
+type CenterInfoItemProps = {
+  icon: ReactNode;
+  label: string;
+  value: string;
+};
 
-                <div className="admin-centro-info">
-                  <p>
-                    <Mail size={15} />
-                    {centro.correo_contacto}
-                  </p>
+function CenterInfoItem({
+  icon,
+  label,
+  value,
+}: CenterInfoItemProps) {
+  return (
+    <div className="yolia-center-info-item">
+      <div>{icon}</div>
 
-                  <p>
-                    <Phone size={15} />
-                    {centro.telefono}
-                  </p>
+      <span>{label}</span>
 
-                  <p>
-                    <Users size={15} />
-                    {centro.investigadores} investigadores
-                  </p>
-                </div>
+      <strong title={value}>
+        {value}
+      </strong>
+    </div>
+  );
+}
 
-                <div className="admin-centro-footer">
-                  <span
-                    className={
-                      centro.activo
-                        ? "admin-status aprobada"
-                        : "admin-status rechazada"
-                    }
-                  >
-                    {centro.activo
-                      ? "Activo"
-                      : "Inactivo"}
-                  </span>
+type CentersFeedbackProps = {
+  icon: ReactNode;
+  title: string;
+  description: string;
+  variant?: "default" | "error";
+  action?: ReactNode;
+};
 
-                  <button className="admin-icon-btn">
-                    <Pencil size={18} />
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
-    </AdminLayout>
+function CentersFeedback({
+  icon,
+  title,
+  description,
+  variant = "default",
+  action,
+}: CentersFeedbackProps) {
+  return (
+    <div className="yolia-centers-feedback">
+      <div
+        className={`yolia-centers-feedback-icon ${variant}`}
+      >
+        {icon}
+      </div>
+
+      <h3>{title}</h3>
+
+      <p>{description}</p>
+
+      {action}
+    </div>
+  );
+}
+
+function CentersSkeleton() {
+  return (
+    <div className="yolia-centers-grid">
+      {Array.from({
+        length: 6,
+      }).map((_, indice) => (
+        <div
+          key={indice}
+          className="yolia-center-skeleton"
+        >
+          <div />
+          <span />
+          <span />
+          <span />
+          <span />
+        </div>
+      ))}
+    </div>
   );
 }
