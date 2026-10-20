@@ -6,6 +6,10 @@ const plantasRoutes = require(
   "./routes/plantas.routes"
 );
 
+const historialRoutes = require(
+  "./routes/historial.routes"
+);
+
 const favoritosRoutes = require(
   "./routes/favoritos.routes"
 );
@@ -85,6 +89,8 @@ const {
 } = require(
   "./middlewares/estadoSistema.middleware"
 );
+
+const iaRoutes = require("./routes/ia.routes");
 
 const app = express();
 
@@ -166,6 +172,11 @@ app.use(
   authRoutes
 );
 
+app.use(
+  "/api/ia",
+  iaRoutes
+);
+
 /* =====================================================
    CONFIGURACIÓN PÚBLICA
    Debe estar disponible incluso en mantenimiento
@@ -240,6 +251,12 @@ app.use(
   "/api/favoritos",
   favoritosRoutes
 );
+
+app.use(
+  "/api/historial",
+  historialRoutes
+);
+
 
 app.use(
   "/api/categorias",
