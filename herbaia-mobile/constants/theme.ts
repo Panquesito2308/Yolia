@@ -1,3 +1,24 @@
+﻿export const YoliaColors = {
+  green: '#4C5F4E',
+  greenSoft: '#6E8B74',
+  greenDark: '#2F4F38',
+
+  beige: '#C6C0B3',
+  background: '#FAF8F5',
+
+  text: '#2E2E2E',
+  white: '#FFFFFF',
+
+  // Derivados para la interfaz mÃ³vil
+  textSecondary: '#6B6B6B',
+  border: '#E4E0D8',
+  surface: '#FFFFFF',
+  greenLight: '#EEF2EE',
+  beigeLight: '#F3F0EA',
+
+  danger: '#B84A4A',
+  success: '#4C5F4E',
+} as const;
 /**
  * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
  * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
@@ -51,3 +72,4 @@ export const Fonts = Platform.select({
     mono: "SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
   },
 });
+

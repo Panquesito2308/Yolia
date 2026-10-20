@@ -1,17 +1,32 @@
+import { YoliaColors } from '@/constants/yoliaTheme';
 import { API_URL } from '@/services/apiUrl';
 import { logout, useAuth } from '@/store/authStore';
+
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+
 import { useState } from 'react';
+
 import {
   ActivityIndicator,
   Alert,
   Image,
+  Linking,
   ScrollView,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+/*
+|--------------------------------------------------------------------------
+| CONFIGURACIÓN
+|--------------------------------------------------------------------------
+*/
+
+const PREMIUM_URL = 'https://yolia.net/premium';
 
 /*
 |--------------------------------------------------------------------------
@@ -19,9 +34,7 @@ import {
 |--------------------------------------------------------------------------
 */
 
-function obtenerAvatar(
-  avatar?: string | null
-) {
+function obtenerAvatar(avatar?: string | null) {
   if (!avatar) {
     return null;
   }
@@ -42,12 +55,8 @@ function obtenerAvatar(
 |--------------------------------------------------------------------------
 */
 
-function obtenerNombreRol(
-  rol?: string
-) {
-  switch (
-    rol?.toLowerCase()
-  ) {
+function obtenerNombreRol(rol?: string) {
+  switch (rol?.toLowerCase()) {
     case 'admin':
       return 'Administrador';
 
@@ -68,9 +77,7 @@ function obtenerNombreRol(
 function obtenerIconoRol(
   rol?: string
 ): keyof typeof Ionicons.glyphMap {
-  switch (
-    rol?.toLowerCase()
-  ) {
+  switch (rol?.toLowerCase()) {
     case 'admin':
       return 'shield-checkmark';
 
@@ -91,20 +98,13 @@ function obtenerIconoRol(
 export default function ProfileScreen() {
   const router = useRouter();
 
-  const {
-    user,
-    ready,
-  } = useAuth();
+  const { user, ready } = useAuth();
 
-  const [
-    leaving,
-    setLeaving,
-  ] = useState(false);
+  const [leaving, setLeaving] =
+    useState(false);
 
-  const [
-    errorAvatar,
-    setErrorAvatar,
-  ] = useState(false);
+  const [errorAvatar, setErrorAvatar] =
+    useState(false);
 
   /*
   |--------------------------------------------------------------------------
@@ -135,9 +135,7 @@ export default function ProfileScreen() {
 
               await logout();
 
-              router.replace(
-                '/login'
-              );
+              router.replace('/login');
             } finally {
               setLeaving(false);
             }
@@ -149,174 +147,286 @@ export default function ProfileScreen() {
 
   /*
   |--------------------------------------------------------------------------
+  | ABRIR PREMIUM EN LA WEB
+  |--------------------------------------------------------------------------
+  */
+
+  async function abrirPremium() {
+    try {
+      const compatible =
+        await Linking.canOpenURL(
+          PREMIUM_URL
+        );
+
+      if (!compatible) {
+        Alert.alert(
+          'No se pudo abrir el sitio',
+          'Visita yolia.net/premium desde tu navegador.'
+        );
+
+        return;
+      }
+
+      await Linking.openURL(
+        PREMIUM_URL
+      );
+    } catch {
+      Alert.alert(
+        'No se pudo abrir el sitio',
+        'Visita yolia.net/premium desde tu navegador.'
+      );
+    }
+  }
+
+  /*
+  |--------------------------------------------------------------------------
   | CARGANDO SESIÓN
   |--------------------------------------------------------------------------
   */
 
   if (!ready) {
     return (
-      <View
+      <SafeAreaView
         style={{
           flex: 1,
           backgroundColor:
-            '#F4F6F8',
-          justifyContent:
-            'center',
+            YoliaColors.background,
+          justifyContent: 'center',
           alignItems: 'center',
         }}
       >
         <ActivityIndicator
           size="large"
-          color="#166534"
+          color={YoliaColors.green}
         />
 
         <Text
           style={{
             marginTop: 12,
-            color: '#6B7280',
+            color:
+              YoliaColors.textSecondary,
+            fontSize: 13,
           }}
         >
           Cargando perfil...
         </Text>
-      </View>
+      </SafeAreaView>
     );
   }
 
   /*
   |--------------------------------------------------------------------------
-  | INVITADO
+  | USUARIO INVITADO
   |--------------------------------------------------------------------------
   */
 
   if (!user) {
     return (
-      <View
+      <SafeAreaView
         style={{
           flex: 1,
           backgroundColor:
-            '#F4F6F8',
-          justifyContent:
-            'center',
-          alignItems: 'center',
-          paddingHorizontal: 28,
+            YoliaColors.background,
         }}
       >
         <View
           style={{
-            width: 100,
-            height: 100,
-            borderRadius: 50,
-            backgroundColor:
-              '#DCFCE7',
-            justifyContent:
-              'center',
-            alignItems: 'center',
+            paddingHorizontal: 20,
+            paddingTop: 12,
           }}
         >
-          <Ionicons
-            name="person-outline"
-            size={48}
-            color="#166534"
-          />
+          <Text
+            style={{
+              color: YoliaColors.green,
+              fontSize: 13,
+              fontWeight: '700',
+              textTransform: 'uppercase',
+              letterSpacing: 1.2,
+            }}
+          >
+            Yolia
+          </Text>
+
+          <Text
+            style={{
+              marginTop: 4,
+              color: YoliaColors.text,
+              fontSize: 30,
+              lineHeight: 36,
+              fontWeight: '900',
+            }}
+          >
+            Mi perfil
+          </Text>
+
+          <Text
+            style={{
+              marginTop: 5,
+              color:
+                YoliaColors.textSecondary,
+              fontSize: 13,
+            }}
+          >
+            Tu espacio personal dentro de Yolia.
+          </Text>
         </View>
 
-        <Text
+        <View
           style={{
-            marginTop: 24,
-            fontSize: 26,
-            fontWeight: '900',
-            color: '#111827',
-            textAlign: 'center',
+            flex: 1,
+            justifyContent: 'center',
+            alignItems: 'center',
+            paddingHorizontal: 28,
+            paddingBottom: 110,
           }}
         >
-          Tu perfil de Yolia
-        </Text>
-
-        <Text
-          style={{
-            marginTop: 10,
-            color: '#6B7280',
-            fontSize: 15,
-            lineHeight: 23,
-            textAlign: 'center',
-          }}
-        >
-          Inicia sesión para
-          acceder a tu perfil,
-          favoritos, historial y
-          demás funciones
-          personales.
-        </Text>
-
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() =>
-            router.push('/login')
-          }
-          style={{
-            marginTop: 28,
-            backgroundColor:
-              '#166534',
-            borderRadius: 18,
-            paddingVertical: 15,
-            paddingHorizontal: 32,
-          }}
-        >
-          <Text
+          <View
             style={{
-              color: '#FFFFFF',
-              fontSize: 16,
-              fontWeight: '800',
+              width: 100,
+              height: 100,
+              borderRadius: 32,
+              backgroundColor:
+                YoliaColors.greenLight,
+              justifyContent: 'center',
+              alignItems: 'center',
             }}
           >
-            Iniciar sesión
-          </Text>
-        </TouchableOpacity>
+            <View
+              style={{
+                width: 66,
+                height: 66,
+                borderRadius: 23,
+                backgroundColor:
+                  YoliaColors.white,
+                justifyContent: 'center',
+                alignItems: 'center',
+              }}
+            >
+              <Ionicons
+                name="person-outline"
+                size={34}
+                color={YoliaColors.green}
+              />
+            </View>
+          </View>
 
-        <TouchableOpacity
-          onPress={() =>
-            router.replace(
-              '/(tabs)'
-            )
-          }
-          style={{
-            marginTop: 16,
-            padding: 8,
-          }}
-        >
           <Text
             style={{
-              color: '#166534',
-              fontWeight: '700',
+              marginTop: 24,
+              color: YoliaColors.text,
+              fontSize: 23,
+              fontWeight: '900',
+              textAlign: 'center',
             }}
           >
-            Continuar como invitado
+            Tu espacio en Yolia
           </Text>
-        </TouchableOpacity>
-      </View>
+
+          <Text
+            style={{
+              marginTop: 9,
+              maxWidth: 325,
+              color:
+                YoliaColors.textSecondary,
+              fontSize: 14,
+              lineHeight: 21,
+              textAlign: 'center',
+            }}
+          >
+            Inicia sesión para acceder a tu
+            perfil, favoritos, historial y
+            demás funciones personales.
+          </Text>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() =>
+              router.push('/login')
+            }
+            style={{
+              width: '100%',
+              minHeight: 53,
+              marginTop: 26,
+              borderRadius: 17,
+              backgroundColor:
+                YoliaColors.green,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons
+              name="log-in-outline"
+              size={19}
+              color={YoliaColors.white}
+            />
+
+            <Text
+              style={{
+                marginLeft: 8,
+                color: YoliaColors.white,
+                fontSize: 14,
+                fontWeight: '800',
+              }}
+            >
+              Iniciar sesión
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() =>
+              router.replace('/(tabs)')
+            }
+            style={{
+              marginTop: 12,
+              padding: 10,
+            }}
+          >
+            <Text
+              style={{
+                color: YoliaColors.green,
+                fontSize: 13,
+                fontWeight: '700',
+              }}
+            >
+              Continuar como invitado
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
     );
   }
 
   /*
   |--------------------------------------------------------------------------
-  | DATOS
+  | DATOS DEL USUARIO
   |--------------------------------------------------------------------------
   */
 
   const avatar =
-    obtenerAvatar(
-      user.avatar
-    );
+    obtenerAvatar(user.avatar);
 
   const nombreRol =
-    obtenerNombreRol(
-      user.rol
-    );
+    obtenerNombreRol(user.rol);
 
   const iconoRol =
-    obtenerIconoRol(
-      user.rol
-    );
+    obtenerIconoRol(user.rol);
+
+  /*
+  |--------------------------------------------------------------------------
+  | PREMIUM
+  |--------------------------------------------------------------------------
+  |
+  | La suscripción NO se compra desde la app.
+  |
+  | La app únicamente consulta el estado de
+  | Premium que devuelve la cuenta/API.
+  |
+  | La contratación se realiza en:
+  | https://yolia.net/premium
+  |
+  */
 
   const premium =
     Boolean(
@@ -331,11 +441,16 @@ export default function ProfileScreen() {
   */
 
   return (
-    <View
+    <SafeAreaView
+      edges={[
+        'top',
+        'left',
+        'right',
+      ]}
       style={{
         flex: 1,
         backgroundColor:
-          '#F4F6F8',
+          YoliaColors.background,
       }}
     >
       <ScrollView
@@ -344,8 +459,8 @@ export default function ProfileScreen() {
         }
         contentContainerStyle={{
           paddingHorizontal: 20,
-          paddingTop: 65,
-          paddingBottom: 130,
+          paddingTop: 12,
+          paddingBottom: 135,
         }}
       >
         {/*
@@ -354,65 +469,62 @@ export default function ProfileScreen() {
         |--------------------------------------------------------------------------
         */}
 
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            marginBottom: 24,
-          }}
-        >
-          <TouchableOpacity
-            onPress={() =>
-              router.back()
-            }
+        <View>
+          <Text
             style={{
-              width: 44,
-              height: 44,
-              borderRadius: 22,
-              backgroundColor:
-                '#FFFFFF',
-              justifyContent:
-                'center',
-              alignItems: 'center',
-              marginRight: 14,
+              color: YoliaColors.green,
+              fontSize: 13,
+              fontWeight: '700',
+              textTransform: 'uppercase',
+              letterSpacing: 1.2,
             }}
           >
-            <Ionicons
-              name="arrow-back"
-              size={22}
-              color="#166534"
-            />
-          </TouchableOpacity>
+            Yolia
+          </Text>
 
           <Text
             style={{
+              marginTop: 4,
+              color: YoliaColors.text,
               fontSize: 30,
+              lineHeight: 36,
               fontWeight: '900',
-              color: '#111827',
             }}
           >
             Mi perfil
+          </Text>
+
+          <Text
+            style={{
+              marginTop: 5,
+              color:
+                YoliaColors.textSecondary,
+              fontSize: 13,
+            }}
+          >
+            Administra tu cuenta y consulta tu plan.
           </Text>
         </View>
 
         {/*
         |--------------------------------------------------------------------------
-        | TARJETA DEL USUARIO
+        | TARJETA PRINCIPAL DEL USUARIO
         |--------------------------------------------------------------------------
         */}
 
         <View
           style={{
+            marginTop: 22,
             backgroundColor:
-              '#FFFFFF',
-            borderRadius: 30,
-            padding: 24,
-            alignItems: 'center',
+              YoliaColors.green,
+            borderRadius: 25,
+            padding: 20,
+            overflow: 'hidden',
 
             shadowColor:
-              '#000000',
-            shadowOpacity: 0.05,
-            shadowRadius: 12,
+              YoliaColors.greenDark,
+            shadowOpacity: 0.12,
+            shadowRadius: 10,
             shadowOffset: {
               width: 0,
               height: 4,
@@ -422,169 +534,217 @@ export default function ProfileScreen() {
           }}
         >
           {/*
-          |--------------------------------------------------------------------------
-          | AVATAR
-          |--------------------------------------------------------------------------
+          | DECORACIÓN
           */}
 
           <View
             style={{
-              width: 100,
-              height: 100,
-              borderRadius: 50,
+              position: 'absolute',
+              width: 150,
+              height: 150,
+              borderRadius: 75,
               backgroundColor:
-                '#DCFCE7',
-              justifyContent:
-                'center',
+                'rgba(255,255,255,0.06)',
+              right: -55,
+              top: -65,
+            }}
+          />
+
+          <View
+            style={{
+              position: 'absolute',
+              width: 90,
+              height: 90,
+              borderRadius: 45,
+              backgroundColor:
+                'rgba(255,255,255,0.04)',
+              right: 30,
+              bottom: -50,
+            }}
+          />
+
+          <View
+            style={{
+              flexDirection: 'row',
               alignItems: 'center',
-              overflow: 'hidden',
             }}
           >
-            {avatar &&
-            !errorAvatar ? (
-              <Image
-                source={{
-                  uri: avatar,
-                }}
-                onError={() =>
-                  setErrorAvatar(
-                    true
-                  )
-                }
+            {/*
+            |--------------------------------------------------------------------------
+            | AVATAR
+            |--------------------------------------------------------------------------
+            */}
+
+            <View
+              style={{
+                width: 78,
+                height: 78,
+                borderRadius: 25,
+                backgroundColor:
+                  YoliaColors.white,
+                justifyContent: 'center',
+                alignItems: 'center',
+                overflow: 'hidden',
+                borderWidth: 3,
+                borderColor:
+                  'rgba(255,255,255,0.35)',
+              }}
+            >
+              {avatar &&
+              !errorAvatar ? (
+                <Image
+                  source={{
+                    uri: avatar,
+                  }}
+                  onError={() =>
+                    setErrorAvatar(true)
+                  }
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                  }}
+                  resizeMode="cover"
+                />
+              ) : (
+                <Ionicons
+                  name="person"
+                  size={34}
+                  color={
+                    YoliaColors.green
+                  }
+                />
+              )}
+            </View>
+
+            {/*
+            |--------------------------------------------------------------------------
+            | NOMBRE Y CUENTA
+            |--------------------------------------------------------------------------
+            */}
+
+            <View
+              style={{
+                flex: 1,
+                marginLeft: 15,
+              }}
+            >
+              <Text
+                numberOfLines={2}
                 style={{
-                  width: '100%',
-                  height: '100%',
+                  color:
+                    YoliaColors.white,
+                  fontSize: 20,
+                  lineHeight: 25,
+                  fontWeight: '900',
                 }}
-                resizeMode="cover"
-              />
-            ) : (
-              <Ionicons
-                name="person"
-                size={45}
-                color="#166534"
-              />
-            )}
-          </View>
+              >
+                {user.nombre}
+              </Text>
 
-          {/*
-          |--------------------------------------------------------------------------
-          | NOMBRE
-          |--------------------------------------------------------------------------
-          */}
+              <Text
+                numberOfLines={1}
+                style={{
+                  marginTop: 4,
+                  color: '#E7ECE8',
+                  fontSize: 11,
+                }}
+              >
+                {user.email ||
+                  user.correo}
+              </Text>
 
-          <Text
-            style={{
-              fontSize: 24,
-              fontWeight: '900',
-              color: '#111827',
-              marginTop: 16,
-              textAlign: 'center',
-            }}
-          >
-            {user.nombre}
-          </Text>
+              <View
+                style={{
+                  marginTop: 10,
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  gap: 6,
+                }}
+              >
+                {/*
+                | ROL
+                */}
 
-          <Text
-            style={{
-              color: '#6B7280',
-              marginTop: 6,
-              fontSize: 15,
-              textAlign: 'center',
-            }}
-          >
-            {user.email ||
-              user.correo}
-          </Text>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    paddingHorizontal: 9,
+                    paddingVertical: 5,
+                    borderRadius: 50,
+                    backgroundColor:
+                      'rgba(255,255,255,0.14)',
+                  }}
+                >
+                  <Ionicons
+                    name={iconoRol}
+                    size={12}
+                    color={
+                      YoliaColors.white
+                    }
+                  />
 
-          {/*
-          |--------------------------------------------------------------------------
-          | ROL
-          |--------------------------------------------------------------------------
-          */}
+                  <Text
+                    style={{
+                      marginLeft: 5,
+                      color:
+                        YoliaColors.white,
+                      fontSize: 9,
+                      fontWeight: '700',
+                    }}
+                  >
+                    {nombreRol}
+                  </Text>
+                </View>
 
-          <View
-            style={{
-              marginTop: 14,
-              flexDirection: 'row',
-              alignItems: 'center',
-              backgroundColor:
-                '#DCFCE7',
-              paddingHorizontal: 13,
-              paddingVertical: 7,
-              borderRadius: 100,
-            }}
-          >
-            <Ionicons
-              name={iconoRol}
-              size={16}
-              color="#166534"
-            />
+                {/*
+                | PLAN
+                */}
 
-            <Text
-              style={{
-                marginLeft: 6,
-                color: '#166534',
-                fontWeight: '800',
-                fontSize: 13,
-              }}
-            >
-              {nombreRol}
-            </Text>
-          </View>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    paddingHorizontal: 9,
+                    paddingVertical: 5,
+                    borderRadius: 50,
 
-          {/*
-          |--------------------------------------------------------------------------
-          | PREMIUM
-          |--------------------------------------------------------------------------
-          */}
+                    backgroundColor: premium
+                      ? '#E5C07B'
+                      : 'rgba(255,255,255,0.14)',
+                  }}
+                >
+                  <Ionicons
+                    name={
+                      premium
+                        ? 'diamond'
+                        : 'leaf-outline'
+                    }
+                    size={11}
+                    color={
+                      premium
+                        ? YoliaColors.greenDark
+                        : YoliaColors.white
+                    }
+                  />
 
-          <View
-            style={{
-              marginTop: 10,
-              flexDirection: 'row',
-              alignItems: 'center',
-
-              backgroundColor:
-                premium
-                  ? '#FEF3C7'
-                  : '#F3F4F6',
-
-              paddingHorizontal: 13,
-              paddingVertical: 7,
-              borderRadius: 100,
-            }}
-          >
-            <Ionicons
-              name={
-                premium
-                  ? 'diamond'
-                  : 'leaf-outline'
-              }
-              size={15}
-              color={
-                premium
-                  ? '#A16207'
-                  : '#6B7280'
-              }
-            />
-
-            <Text
-              style={{
-                marginLeft: 6,
-
-                color:
-                  premium
-                    ? '#A16207'
-                    : '#6B7280',
-
-                fontWeight: '800',
-                fontSize: 13,
-              }}
-            >
-              {premium
-                ? 'Yolia Premium'
-                : 'Plan gratuito'}
-            </Text>
+                  <Text
+                    style={{
+                      marginLeft: 5,
+                      color: premium
+                        ? YoliaColors.greenDark
+                        : YoliaColors.white,
+                      fontSize: 9,
+                      fontWeight: '700',
+                    }}
+                  >
+                    {premium
+                      ? 'Premium'
+                      : 'Plan gratuito'}
+                  </Text>
+                </View>
+              </View>
+            </View>
           </View>
         </View>
 
@@ -594,27 +754,19 @@ export default function ProfileScreen() {
         |--------------------------------------------------------------------------
         */}
 
-        <Text
-          style={{
-            marginTop: 28,
-            marginBottom: 10,
-            marginLeft: 4,
-            fontSize: 14,
-            fontWeight: '800',
-            color: '#6B7280',
-            textTransform:
-              'uppercase',
-            letterSpacing: 0.7,
-          }}
-        >
-          Información personal
-        </Text>
+        <SectionTitle
+          title="Información personal"
+          subtitle="Datos de tu cuenta"
+        />
 
         <View
           style={{
             backgroundColor:
-              '#FFFFFF',
-            borderRadius: 24,
+              YoliaColors.white,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor:
+              YoliaColors.border,
             overflow: 'hidden',
           }}
         >
@@ -623,7 +775,8 @@ export default function ProfileScreen() {
             title="Correo"
             value={
               user.email ||
-              user.correo
+              user.correo ||
+              'No registrado'
             }
           />
 
@@ -653,27 +806,19 @@ export default function ProfileScreen() {
         |--------------------------------------------------------------------------
         */}
 
-        <Text
-          style={{
-            marginTop: 28,
-            marginBottom: 10,
-            marginLeft: 4,
-            fontSize: 14,
-            fontWeight: '800',
-            color: '#6B7280',
-            textTransform:
-              'uppercase',
-            letterSpacing: 0.7,
-          }}
-        >
-          Mi Yolia
-        </Text>
+        <SectionTitle
+          title="Mi Yolia"
+          subtitle="Tu actividad guardada"
+        />
 
         <View
           style={{
             backgroundColor:
-              '#FFFFFF',
-            borderRadius: 24,
+              YoliaColors.white,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor:
+              YoliaColors.border,
             overflow: 'hidden',
           }}
         >
@@ -693,7 +838,7 @@ export default function ProfileScreen() {
           <MenuRow
             icon="time-outline"
             title="Mi historial"
-            subtitle="Consulta tu actividad"
+            subtitle="Consulta tu actividad reciente"
             onPress={() =>
               router.push(
                 '/(tabs)/history'
@@ -708,27 +853,19 @@ export default function ProfileScreen() {
         |--------------------------------------------------------------------------
         */}
 
-        <Text
-          style={{
-            marginTop: 28,
-            marginBottom: 10,
-            marginLeft: 4,
-            fontSize: 14,
-            fontWeight: '800',
-            color: '#6B7280',
-            textTransform:
-              'uppercase',
-            letterSpacing: 0.7,
-          }}
-        >
-          Cuenta
-        </Text>
+        <SectionTitle
+          title="Cuenta"
+          subtitle="Administra tus datos"
+        />
 
         <View
           style={{
             backgroundColor:
-              '#FFFFFF',
-            borderRadius: 24,
+              YoliaColors.white,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor:
+              YoliaColors.border,
             overflow: 'hidden',
           }}
         >
@@ -736,77 +873,112 @@ export default function ProfileScreen() {
             icon="create-outline"
             title="Editar perfil"
             subtitle="Nombre, correo, teléfono y foto"
-           onPress={() => {
-              router.push('/edit-profile');
+            onPress={() => {
+              router.push(
+                '/edit-profile'
+              );
             }}
           />
 
           <Divider />
 
-        <MenuRow
-          icon="key-outline"
-          title="Cambiar contraseña"
-          subtitle="Actualiza la seguridad de tu cuenta"
-          onPress={() => {
-            router.push('/change-password');
-          }}
-        />
+          <MenuRow
+            icon="key-outline"
+            title="Cambiar contraseña"
+            subtitle="Actualiza la seguridad de tu cuenta"
+            onPress={() => {
+              router.push(
+                '/change-password'
+              );
+            }}
+          />
         </View>
 
         {/*
         |--------------------------------------------------------------------------
-        | PREMIUM
+        | MI PLAN
         |--------------------------------------------------------------------------
         */}
 
-        {!premium ? (
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => {
-              Alert.alert(
-                'Yolia Premium',
-                'La suscripción Premium se configurará posteriormente.'
-              );
-            }}
+        <SectionTitle
+          title="Mi plan"
+          subtitle="Estado de tu cuenta Yolia"
+        />
+
+        {premium ? (
+          /*
+          |--------------------------------------------------------------------------
+          | PREMIUM ACTIVO
+          |--------------------------------------------------------------------------
+          */
+
+          <View
             style={{
-              marginTop: 24,
+              borderRadius: 22,
               backgroundColor:
-                '#183326',
-              borderRadius: 24,
-              padding: 20,
+                YoliaColors.greenDark,
+              padding: 18,
+              overflow: 'hidden',
               flexDirection: 'row',
               alignItems: 'center',
             }}
           >
+            {/*
+            | DECORACIÓN
+            */}
+
             <View
               style={{
-                width: 48,
-                height: 48,
-                borderRadius: 24,
+                position: 'absolute',
+                width: 120,
+                height: 120,
+                borderRadius: 60,
                 backgroundColor:
-                  '#FEF3C7',
-                justifyContent:
-                  'center',
+                  'rgba(255,255,255,0.05)',
+                right: -35,
+                top: -45,
+              }}
+            />
+
+            {/*
+            | ICONO
+            */}
+
+            <View
+              style={{
+                width: 53,
+                height: 53,
+                borderRadius: 17,
+                backgroundColor:
+                  '#E5C07B',
+                justifyContent: 'center',
                 alignItems: 'center',
-                marginRight: 14,
               }}
             >
               <Ionicons
                 name="diamond"
                 size={23}
-                color="#A16207"
+                color={
+                  YoliaColors.greenDark
+                }
               />
             </View>
+
+            {/*
+            | INFORMACIÓN
+            */}
 
             <View
               style={{
                 flex: 1,
+                marginLeft: 14,
               }}
             >
               <Text
                 style={{
-                  color: '#FFFFFF',
-                  fontSize: 17,
+                  color:
+                    YoliaColors.white,
+                  fontSize: 16,
                   fontWeight: '900',
                 }}
               >
@@ -815,23 +987,383 @@ export default function ProfileScreen() {
 
               <Text
                 style={{
-                  color: '#D1D5DB',
-                  fontSize: 13,
                   marginTop: 3,
+                  color: '#DADFD9',
+                  fontSize: 11,
+                  lineHeight: 16,
                 }}
               >
-                Descubre todas las
-                funciones de Yolia
+                Tu suscripción Premium está activa.
               </Text>
             </View>
 
-            <Ionicons
-              name="chevron-forward"
-              size={22}
-              color="#FFFFFF"
+            <View
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 12,
+                backgroundColor:
+                  'rgba(255,255,255,0.12)',
+                justifyContent: 'center',
+                alignItems: 'center',
+              }}
+            >
+              <Ionicons
+                name="checkmark"
+                size={19}
+                color={
+                  YoliaColors.white
+                }
+              />
+            </View>
+          </View>
+        ) : (
+          /*
+          |--------------------------------------------------------------------------
+          | PLAN GRATUITO
+          |--------------------------------------------------------------------------
+          */
+
+          <View
+            style={{
+              borderRadius: 22,
+              backgroundColor:
+                YoliaColors.white,
+              borderWidth: 1,
+              borderColor:
+                YoliaColors.border,
+              overflow: 'hidden',
+            }}
+          >
+            {/*
+            |--------------------------------------------------------------------------
+            | PLAN ACTUAL
+            |--------------------------------------------------------------------------
+            */}
+
+            <View
+              style={{
+                padding: 17,
+                flexDirection: 'row',
+                alignItems: 'center',
+              }}
+            >
+              <View
+                style={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 16,
+                  backgroundColor:
+                    YoliaColors.greenLight,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                }}
+              >
+                <Ionicons
+                  name="leaf-outline"
+                  size={21}
+                  color={
+                    YoliaColors.green
+                  }
+                />
+              </View>
+
+              <View
+                style={{
+                  flex: 1,
+                  marginLeft: 13,
+                }}
+              >
+                <Text
+                  style={{
+                    color:
+                      YoliaColors.text,
+                    fontSize: 15,
+                    fontWeight: '900',
+                  }}
+                >
+                  Plan gratuito
+                </Text>
+
+                <Text
+                  style={{
+                    marginTop: 3,
+                    color:
+                      YoliaColors.textSecondary,
+                    fontSize: 11,
+                  }}
+                >
+                  Actualmente utilizas Yolia Free
+                </Text>
+              </View>
+
+              <View
+                style={{
+                  paddingHorizontal: 9,
+                  paddingVertical: 5,
+                  borderRadius: 50,
+                  backgroundColor:
+                    YoliaColors.greenLight,
+                }}
+              >
+                <Text
+                  style={{
+                    color:
+                      YoliaColors.greenDark,
+                    fontSize: 9,
+                    fontWeight: '800',
+                  }}
+                >
+                  FREE
+                </Text>
+              </View>
+            </View>
+
+            {/*
+            |--------------------------------------------------------------------------
+            | DIVISOR
+            |--------------------------------------------------------------------------
+            */}
+
+            <View
+              style={{
+                height: 1,
+                backgroundColor:
+                  YoliaColors.border,
+                marginHorizontal: 17,
+              }}
             />
-          </TouchableOpacity>
-        ) : null}
+
+            {/*
+            |--------------------------------------------------------------------------
+            | INFORMACIÓN PREMIUM
+            |--------------------------------------------------------------------------
+            */}
+
+            <View
+              style={{
+                padding: 17,
+                backgroundColor:
+                  YoliaColors.beigeLight,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'flex-start',
+                }}
+              >
+                <View
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 13,
+                    backgroundColor:
+                      '#E5C07B',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Ionicons
+                    name="diamond"
+                    size={18}
+                    color={
+                      YoliaColors.greenDark
+                    }
+                  />
+                </View>
+
+                <View
+                  style={{
+                    flex: 1,
+                    marginLeft: 11,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color:
+                        YoliaColors.greenDark,
+                      fontSize: 13,
+                      fontWeight: '900',
+                    }}
+                  >
+                    Yolia Premium
+                  </Text>
+
+                  <Text
+                    style={{
+                      marginTop: 4,
+                      color:
+                        YoliaColors.textSecondary,
+                      fontSize: 10,
+                      lineHeight: 16,
+                    }}
+                  >
+                    Mejora tu cuenta desde nuestro
+                    sitio web y disfruta de todos
+                    los beneficios de Yolia.
+                  </Text>
+                </View>
+              </View>
+
+              {/*
+              |--------------------------------------------------------------------------
+              | BENEFICIOS
+              |--------------------------------------------------------------------------
+              */}
+
+              <View
+                style={{
+                  marginTop: 15,
+                  gap: 8,
+                }}
+              >
+                <PremiumBenefit
+                  icon="scan-outline"
+                  text="Escaneos ilimitados"
+                />
+
+                <PremiumBenefit
+                  icon="ban-outline"
+                  text="Experiencia sin anuncios"
+                />
+
+                <PremiumBenefit
+                  icon="sparkles-outline"
+                  text="Funciones inteligentes de Yolia"
+                />
+              </View>
+
+              {/*
+              |--------------------------------------------------------------------------
+              | INFORMACIÓN DEL SITIO WEB
+              |--------------------------------------------------------------------------
+              */}
+
+              <View
+                style={{
+                  marginTop: 15,
+                  paddingHorizontal: 12,
+                  paddingVertical: 11,
+                  borderRadius: 13,
+                  backgroundColor:
+                    YoliaColors.white,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  borderWidth: 1,
+                  borderColor:
+                    YoliaColors.border,
+                }}
+              >
+                <View
+                  style={{
+                    width: 31,
+                    height: 31,
+                    borderRadius: 10,
+                    backgroundColor:
+                      YoliaColors.greenLight,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Ionicons
+                    name="globe-outline"
+                    size={16}
+                    color={
+                      YoliaColors.green
+                    }
+                  />
+                </View>
+
+                <View
+                  style={{
+                    flex: 1,
+                    marginLeft: 9,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color:
+                        YoliaColors.text,
+                      fontSize: 10,
+                      fontWeight: '800',
+                    }}
+                  >
+                    Disponible en yolia.net
+                  </Text>
+
+                  <Text
+                    style={{
+                      marginTop: 2,
+                      color:
+                        YoliaColors.textSecondary,
+                      fontSize: 9,
+                      lineHeight: 13,
+                    }}
+                  >
+                    Las suscripciones Premium se
+                    gestionan desde nuestro sitio web.
+                  </Text>
+                </View>
+              </View>
+
+              {/*
+              |--------------------------------------------------------------------------
+              | BOTÓN IR A PREMIUM
+              |--------------------------------------------------------------------------
+              */}
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() =>
+                  void abrirPremium()
+                }
+                style={{
+                  marginTop: 12,
+                  minHeight: 49,
+                  borderRadius: 14,
+                  backgroundColor:
+                    YoliaColors.green,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  paddingHorizontal: 15,
+                }}
+              >
+                <Ionicons
+                  name="diamond-outline"
+                  size={17}
+                  color={
+                    YoliaColors.white
+                  }
+                />
+
+                <Text
+                  style={{
+                    marginLeft: 8,
+                    color:
+                      YoliaColors.white,
+                    fontSize: 12,
+                    fontWeight: '800',
+                  }}
+                >
+                  Conocer Yolia Premium
+                </Text>
+
+                <Ionicons
+                  name="open-outline"
+                  size={14}
+                  color={
+                    YoliaColors.white
+                  }
+                  style={{
+                    marginLeft: 8,
+                  }}
+                />
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
 
         {/*
         |--------------------------------------------------------------------------
@@ -846,39 +1378,41 @@ export default function ProfileScreen() {
           }
           disabled={leaving}
           style={{
-            marginTop: 24,
+            marginTop: 20,
+            minHeight: 53,
+            borderRadius: 17,
             backgroundColor:
-              '#FFFFFF',
-            borderRadius: 18,
-            paddingVertical: 16,
-            alignItems: 'center',
-            justifyContent:
-              'center',
-            flexDirection: 'row',
+              YoliaColors.white,
             borderWidth: 1,
-            borderColor:
-              '#FECACA',
-            minHeight: 55,
+            borderColor: '#E9CACA',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
           }}
         >
           {leaving ? (
             <ActivityIndicator
-              color="#B91C1C"
+              color={
+                YoliaColors.danger
+              }
             />
           ) : (
             <>
               <Ionicons
                 name="log-out-outline"
-                size={21}
-                color="#B91C1C"
+                size={19}
+                color={
+                  YoliaColors.danger
+                }
               />
 
               <Text
                 style={{
-                  color: '#B91C1C',
+                  marginLeft: 7,
+                  color:
+                    YoliaColors.danger,
+                  fontSize: 13,
                   fontWeight: '800',
-                  fontSize: 16,
-                  marginLeft: 8,
                 }}
               >
                 Cerrar sesión
@@ -889,30 +1423,92 @@ export default function ProfileScreen() {
 
         {/*
         |--------------------------------------------------------------------------
-        | APP
+        | VERSIÓN
         |--------------------------------------------------------------------------
         */}
 
-        <Text
+        <View
           style={{
-            marginTop: 24,
-            textAlign: 'center',
-            color: '#9CA3AF',
-            fontSize: 12,
-            lineHeight: 18,
+            marginTop: 25,
+            alignItems: 'center',
           }}
         >
-          Yolia{'\n'}
-          Versión 1.0
-        </Text>
+          <Ionicons
+            name="leaf-outline"
+            size={17}
+            color={
+              YoliaColors.greenSoft
+            }
+          />
+
+          <Text
+            style={{
+              marginTop: 5,
+              color: '#A09C96',
+              fontSize: 10,
+              lineHeight: 16,
+              textAlign: 'center',
+            }}
+          >
+            Yolia{'\n'}
+            Versión 1.0
+          </Text>
+        </View>
       </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+/*
+|--------------------------------------------------------------------------
+| TÍTULO DE SECCIÓN
+|--------------------------------------------------------------------------
+*/
+
+function SectionTitle({
+  title,
+  subtitle,
+}: {
+  title: string;
+  subtitle?: string;
+}) {
+  return (
+    <View
+      style={{
+        marginTop: 27,
+        marginBottom: 10,
+        marginLeft: 3,
+      }}
+    >
+      <Text
+        style={{
+          color: YoliaColors.text,
+          fontSize: 16,
+          fontWeight: '800',
+        }}
+      >
+        {title}
+      </Text>
+
+      {subtitle ? (
+        <Text
+          style={{
+            marginTop: 2,
+            color:
+              YoliaColors.textSecondary,
+            fontSize: 10,
+          }}
+        >
+          {subtitle}
+        </Text>
+      ) : null}
     </View>
   );
 }
 
 /*
 |--------------------------------------------------------------------------
-| INFORMACIÓN
+| FILA DE INFORMACIÓN
 |--------------------------------------------------------------------------
 */
 
@@ -928,29 +1524,29 @@ function InfoRow({
   return (
     <View
       style={{
+        minHeight: 69,
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 18,
-        paddingVertical: 16,
+        paddingHorizontal: 15,
+        paddingVertical: 12,
       }}
     >
       <View
         style={{
           width: 40,
           height: 40,
-          borderRadius: 20,
+          borderRadius: 13,
           backgroundColor:
-            '#DCFCE7',
-          justifyContent:
-            'center',
+            YoliaColors.greenLight,
+          justifyContent: 'center',
           alignItems: 'center',
-          marginRight: 13,
+          marginRight: 12,
         }}
       >
         <Ionicons
           name={icon}
-          size={19}
-          color="#166534"
+          size={18}
+          color={YoliaColors.green}
         />
       </View>
 
@@ -961,19 +1557,21 @@ function InfoRow({
       >
         <Text
           style={{
-            color: '#6B7280',
-            fontSize: 12,
+            color:
+              YoliaColors.textSecondary,
+            fontSize: 10,
           }}
         >
           {title}
         </Text>
 
         <Text
+          numberOfLines={2}
           style={{
-            color: '#111827',
-            fontSize: 15,
-            fontWeight: '700',
             marginTop: 2,
+            color: YoliaColors.text,
+            fontSize: 13,
+            fontWeight: '700',
           }}
         >
           {value}
@@ -1005,29 +1603,29 @@ function MenuRow({
       activeOpacity={0.7}
       onPress={onPress}
       style={{
+        minHeight: 72,
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 18,
-        paddingVertical: 16,
+        paddingHorizontal: 15,
+        paddingVertical: 12,
       }}
     >
       <View
         style={{
           width: 42,
           height: 42,
-          borderRadius: 21,
+          borderRadius: 14,
           backgroundColor:
-            '#DCFCE7',
-          justifyContent:
-            'center',
+            YoliaColors.greenLight,
+          justifyContent: 'center',
           alignItems: 'center',
-          marginRight: 13,
+          marginRight: 12,
         }}
       >
         <Ionicons
           name={icon}
-          size={20}
-          color="#166534"
+          size={19}
+          color={YoliaColors.green}
         />
       </View>
 
@@ -1038,8 +1636,8 @@ function MenuRow({
       >
         <Text
           style={{
-            color: '#111827',
-            fontSize: 15,
+            color: YoliaColors.text,
+            fontSize: 13,
             fontWeight: '800',
           }}
         >
@@ -1047,22 +1645,94 @@ function MenuRow({
         </Text>
 
         <Text
+          numberOfLines={1}
           style={{
-            color: '#9CA3AF',
-            fontSize: 12,
             marginTop: 3,
+            color:
+              YoliaColors.textSecondary,
+            fontSize: 10,
           }}
         >
           {subtitle}
         </Text>
       </View>
 
-      <Ionicons
-        name="chevron-forward"
-        size={20}
-        color="#9CA3AF"
-      />
+      <View
+        style={{
+          width: 30,
+          height: 30,
+          borderRadius: 10,
+          backgroundColor:
+            YoliaColors.beigeLight,
+          justifyContent: 'center',
+          alignItems: 'center',
+        }}
+      >
+        <Ionicons
+          name="chevron-forward"
+          size={15}
+          color={
+            YoliaColors.greenSoft
+          }
+        />
+      </View>
     </TouchableOpacity>
+  );
+}
+
+/*
+|--------------------------------------------------------------------------
+| BENEFICIO PREMIUM
+|--------------------------------------------------------------------------
+*/
+
+function PremiumBenefit({
+  icon,
+  text,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  text: string;
+}) {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+      }}
+    >
+      <View
+        style={{
+          width: 27,
+          height: 27,
+          borderRadius: 9,
+          backgroundColor:
+            YoliaColors.white,
+          justifyContent: 'center',
+          alignItems: 'center',
+          borderWidth: 1,
+          borderColor:
+            YoliaColors.border,
+        }}
+      >
+        <Ionicons
+          name={icon}
+          size={13}
+          color={YoliaColors.green}
+        />
+      </View>
+
+      <Text
+        style={{
+          flex: 1,
+          marginLeft: 8,
+          color: YoliaColors.text,
+          fontSize: 10,
+          fontWeight: '600',
+        }}
+      >
+        {text}
+      </Text>
+    </View>
   );
 }
 
@@ -1078,8 +1748,8 @@ function Divider() {
       style={{
         height: 1,
         backgroundColor:
-          '#F3F4F6',
-        marginLeft: 71,
+          YoliaColors.border,
+        marginLeft: 69,
       }}
     />
   );

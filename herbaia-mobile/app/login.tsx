@@ -1,28 +1,12 @@
 import {
   login,
-  loginWithGoogle,
   register,
   useAuth,
 } from '@/store/authStore';
 
-import {
-  GoogleSignin,
-  isErrorWithCode,
-  isSuccessResponse,
-  statusCodes,
-} from '@react-native-google-signin/google-signin';
-
 import { Ionicons } from '@expo/vector-icons';
-
-import {
-  Redirect,
-  useRouter,
-} from 'expo-router';
-
-import {
-  type ComponentProps,
-  useState,
-} from 'react';
+import { Redirect, useRouter } from 'expo-router';
+import { type ComponentProps, useState } from 'react';
 
 import {
   ActivityIndicator,
@@ -35,181 +19,62 @@ import {
   View,
 } from 'react-native';
 
-/*
-|--------------------------------------------------------------------------
-| CONFIGURACIÓN GOOGLE
-|--------------------------------------------------------------------------
-*/
-
-const GOOGLE_WEB_CLIENT_ID =
-  process.env
-    .EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
-
-const GOOGLE_IOS_CLIENT_ID =
-  process.env
-    .EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
-
-if (!GOOGLE_WEB_CLIENT_ID) {
-  console.warn(
-    'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID no está configurado.'
-  );
-}
-
-GoogleSignin.configure({
-  webClientId:
-    GOOGLE_WEB_CLIENT_ID,
-
-  iosClientId:
-    GOOGLE_IOS_CLIENT_ID,
-
-  offlineAccess: false,
-});
-
 export default function LoginScreen() {
   const router = useRouter();
-
-  const {
-    user,
-    ready,
-  } = useAuth();
-
-  /*
-  |--------------------------------------------------------------------------
-  | MODO
-  |--------------------------------------------------------------------------
-  */
+  const { user, ready } = useAuth();
 
   const [mode, setMode] =
-    useState<
-      'login' | 'register'
-    >('login');
+    useState<'login' | 'register'>('login');
 
-  /*
-  |--------------------------------------------------------------------------
-  | CAMPOS
-  |--------------------------------------------------------------------------
-  */
-
-  const [nombre, setNombre] =
+  const [nombre, setNombre] = useState('');
+  const [correo, setCorreo] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmarPassword, setConfirmarPassword] =
     useState('');
 
-  const [correo, setCorreo] =
-    useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const [
-    password,
-    setPassword,
-  ] = useState('');
-
-  const [
-    confirmarPassword,
-    setConfirmarPassword,
-  ] = useState('');
-
-  /*
-  |--------------------------------------------------------------------------
-  | UI
-  |--------------------------------------------------------------------------
-  */
-
-  const [loading, setLoading] =
+  const [mostrarPassword, setMostrarPassword] =
     useState(false);
 
-  const [
-    googleLoading,
-    setGoogleLoading,
-  ] = useState(false);
+  const [mostrarConfirmacion, setMostrarConfirmacion] =
+    useState(false);
 
-  const [error, setError] =
-    useState('');
-
-  const [
-    mostrarPassword,
-    setMostrarPassword,
-  ] = useState(false);
-
-  const [
-    mostrarConfirmacion,
-    setMostrarConfirmacion,
-  ] = useState(false);
-
-  const bloqueado =
-    loading || googleLoading;
-
-  /*
-  |--------------------------------------------------------------------------
-  | USUARIO YA AUTENTICADO
-  |--------------------------------------------------------------------------
-  */
+  const bloqueado = loading;
 
   if (ready && user) {
-    return (
-      <Redirect href="/(tabs)" />
-    );
+    return <Redirect href="/(tabs)" />;
   }
 
-  /*
-  |--------------------------------------------------------------------------
-  | VALIDAR CORREO
-  |--------------------------------------------------------------------------
-  */
-
-  function correoValido(
-    email: string
-  ) {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
-      email
-    );
+  function correoValido(email: string) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   }
-
-  /*
-  |--------------------------------------------------------------------------
-  | LOGIN / REGISTRO NORMAL
-  |--------------------------------------------------------------------------
-  */
 
   async function onSubmit() {
     if (bloqueado) {
       return;
     }
 
-    const email =
-      correo
-        .trim()
-        .toLowerCase();
-
-    const pass =
-      password.trim();
-
-    const name =
-      nombre.trim();
-
-    const confirmacion =
-      confirmarPassword.trim();
+    const email = correo.trim().toLowerCase();
+    const pass = password.trim();
+    const name = nombre.trim();
+    const confirmacion = confirmarPassword.trim();
 
     setError('');
 
     if (!email) {
-      setError(
-        'Escribe tu correo electrónico.'
-      );
-
+      setError('Escribe tu correo electrónico.');
       return;
     }
 
     if (!correoValido(email)) {
-      setError(
-        'Escribe un correo electrónico válido.'
-      );
-
+      setError('Escribe un correo electrónico válido.');
       return;
     }
 
     if (!pass) {
-      setError(
-        'Escribe tu contraseña.'
-      );
-
+      setError('Escribe tu contraseña.');
       return;
     }
 
@@ -217,34 +82,22 @@ export default function LoginScreen() {
       setError(
         'La contraseña debe tener al menos 8 caracteres.'
       );
-
       return;
     }
 
     if (mode === 'register') {
       if (name.length < 2) {
-        setError(
-          'Escribe tu nombre.'
-        );
-
+        setError('Escribe tu nombre.');
         return;
       }
 
       if (!confirmacion) {
-        setError(
-          'Confirma tu contraseña.'
-        );
-
+        setError('Confirma tu contraseña.');
         return;
       }
 
-      if (
-        pass !== confirmacion
-      ) {
-        setError(
-          'Las contraseñas no coinciden.'
-        );
-
+      if (pass !== confirmacion) {
+        setError('Las contraseñas no coinciden.');
         return;
       }
     }
@@ -252,19 +105,10 @@ export default function LoginScreen() {
     try {
       setLoading(true);
 
-      if (
-        mode === 'register'
-      ) {
-        await register(
-          name,
-          email,
-          pass
-        );
+      if (mode === 'register') {
+        await register(name, email, pass);
       } else {
-        await login(
-          email,
-          pass
-        );
+        await login(email, pass);
       }
     } catch (err) {
       setError(
@@ -279,176 +123,63 @@ export default function LoginScreen() {
     }
   }
 
-  /*
-  |--------------------------------------------------------------------------
-  | GOOGLE
-  |--------------------------------------------------------------------------
-  */
-
-  async function onGoogleLogin() {
+  function onGoogleLogin() {
     if (bloqueado) {
       return;
     }
 
-    setError('');
-
-    try {
-      setGoogleLoading(true);
-
-      if (
-        Platform.OS === 'android'
-      ) {
-        await GoogleSignin.hasPlayServices({
-          showPlayServicesUpdateDialog:
-            true,
-        });
-      }
-
-      const resultado =
-        await GoogleSignin.signIn();
-
-      if (
-        !isSuccessResponse(
-          resultado
-        )
-      ) {
-        return;
-      }
-
-      const idToken =
-        resultado.data.idToken;
-
-      if (!idToken) {
-        throw new Error(
-          'Google no devolvió un token de identidad.'
-        );
-      }
-
-      /*
-      |--------------------------------------------------------------------------
-      | Enviamos el ID TOKEN al backend de Yolia
-      |--------------------------------------------------------------------------
-      */
-
-      await loginWithGoogle(
-        idToken
-      );
-    } catch (err) {
-      if (
-        isErrorWithCode(err)
-      ) {
-        switch (err.code) {
-          case statusCodes.IN_PROGRESS:
-            setError(
-              'Ya hay un inicio de sesión con Google en proceso.'
-            );
-            break;
-
-          case statusCodes.PLAY_SERVICES_NOT_AVAILABLE:
-            setError(
-              'Google Play Services no está disponible o necesita actualizarse.'
-            );
-            break;
-
-          default:
-            setError(
-              err.message ||
-                'No se pudo iniciar sesión con Google.'
-            );
-            break;
-        }
-      } else {
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'No se pudo iniciar sesión con Google.'
-        );
-      }
-    } finally {
-      setGoogleLoading(false);
-    }
-  }
-
-  /*
-  |--------------------------------------------------------------------------
-  | CAMBIAR LOGIN / REGISTRO
-  |--------------------------------------------------------------------------
-  */
-
-  function cambiarModo() {
-    setError('');
-
-    setNombre('');
-    setPassword('');
-    setConfirmarPassword('');
-
-    setMostrarPassword(false);
-    setMostrarConfirmacion(false);
-
-    setMode(
-      (modoActual) =>
-        modoActual === 'login'
-          ? 'register'
-          : 'login'
+    setError(
+      'El acceso con Google requiere una compilación de desarrollo. En Expo Go, utiliza tu correo y contraseña.'
     );
   }
 
-  /*
-  |--------------------------------------------------------------------------
-  | RENDER
-  |--------------------------------------------------------------------------
-  */
+  function cambiarModo() {
+    setError('');
+    setNombre('');
+    setPassword('');
+    setConfirmarPassword('');
+    setMostrarPassword(false);
+    setMostrarConfirmacion(false);
+
+    setMode((modoActual) =>
+      modoActual === 'login' ? 'register' : 'login'
+    );
+  }
 
   return (
     <KeyboardAvoidingView
       style={{
         flex: 1,
-        backgroundColor:
-          '#F4F6F8',
+        backgroundColor: '#F4F6F8',
       }}
       behavior={
-        Platform.OS === 'ios'
-          ? 'padding'
-          : undefined
+        Platform.OS === 'ios' ? 'padding' : undefined
       }
     >
       <ScrollView
         contentContainerStyle={{
           flexGrow: 1,
           padding: 24,
-          justifyContent:
-            'center',
+          justifyContent: 'center',
         }}
         keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={
-          false
-        }
+        showsVerticalScrollIndicator={false}
       >
         <TouchableOpacity
-          onPress={() =>
-            router.back()
-          }
+          onPress={() => router.back()}
           disabled={bloqueado}
+          accessibilityLabel="Volver"
           style={{
             width: 44,
             height: 44,
             borderRadius: 22,
-            backgroundColor:
-              '#FFFFFF',
-            justifyContent:
-              'center',
-            alignItems:
-              'center',
+            backgroundColor: '#FFFFFF',
+            justifyContent: 'center',
+            alignItems: 'center',
             marginBottom: 28,
-
-            shadowColor:
-              '#000000',
-
-            shadowOpacity:
-              0.05,
-
+            shadowColor: '#000000',
+            shadowOpacity: 0.05,
             shadowRadius: 8,
-
             elevation: 2,
           }}
         >
@@ -464,12 +195,9 @@ export default function LoginScreen() {
             width: 72,
             height: 72,
             borderRadius: 24,
-            backgroundColor:
-              '#166534',
-            alignItems:
-              'center',
-            justifyContent:
-              'center',
+            backgroundColor: '#166534',
+            alignItems: 'center',
+            justifyContent: 'center',
             marginBottom: 18,
           }}
         >
@@ -506,36 +234,25 @@ export default function LoginScreen() {
         <View
           style={{
             marginTop: 28,
-            backgroundColor:
-              '#FFFFFF',
+            backgroundColor: '#FFFFFF',
             borderRadius: 28,
             padding: 20,
-
-            shadowColor:
-              '#000000',
-
-            shadowOpacity:
-              0.06,
-
+            shadowColor: '#000000',
+            shadowOpacity: 0.06,
             shadowRadius: 16,
-
             shadowOffset: {
               width: 0,
               height: 5,
             },
-
             elevation: 4,
           }}
         >
-          {mode ===
-            'register' && (
+          {mode === 'register' && (
             <Field
               icon="person-outline"
               placeholder="Nombre completo"
               value={nombre}
-              onChangeText={
-                setNombre
-              }
+              onChangeText={setNombre}
               autoCapitalize="words"
               editable={!bloqueado}
               returnKeyType="next"
@@ -546,9 +263,7 @@ export default function LoginScreen() {
             icon="mail-outline"
             placeholder="Correo electrónico"
             value={correo}
-            onChangeText={
-              setCorreo
-            }
+            onChangeText={setCorreo}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="email-address"
@@ -559,105 +274,68 @@ export default function LoginScreen() {
           <PasswordField
             placeholder="Contraseña"
             value={password}
-            onChangeText={
-              setPassword
-            }
-            visible={
-              mostrarPassword
-            }
+            onChangeText={setPassword}
+            visible={mostrarPassword}
             onToggle={() =>
-              setMostrarPassword(
-                (actual) =>
-                  !actual
-              )
+              setMostrarPassword((actual) => !actual)
             }
             editable={!bloqueado}
             onSubmitEditing={
-              mode === 'login'
-                ? onSubmit
-                : undefined
+              mode === 'login' ? onSubmit : undefined
             }
           />
 
-          {mode ===
-            'register' && (
+          {mode === 'register' && (
             <PasswordField
               placeholder="Confirmar contraseña"
-              value={
-                confirmarPassword
-              }
-              onChangeText={
-                setConfirmarPassword
-              }
-              visible={
-                mostrarConfirmacion
-              }
+              value={confirmarPassword}
+              onChangeText={setConfirmarPassword}
+              visible={mostrarConfirmacion}
               onToggle={() =>
                 setMostrarConfirmacion(
-                  (actual) =>
-                    !actual
+                  (actual) => !actual
                 )
               }
-              editable={
-                !bloqueado
-              }
-              onSubmitEditing={
-                onSubmit
-              }
+              editable={!bloqueado}
+              onSubmitEditing={onSubmit}
             />
           )}
 
-          {mode === 'login' ? (
+          {mode === 'login' && (
             <TouchableOpacity
               disabled={bloqueado}
               onPress={() => {
-                setError(
-                  'La recuperación de contraseña se configurará a continuación.'
-                );
+                setError('');
+                router.push('/forgot-password');
               }}
               style={{
-                alignSelf:
-                  'flex-end',
+                alignSelf: 'flex-end',
                 marginBottom: 18,
                 marginTop: 2,
               }}
             >
               <Text
                 style={{
-                  color:
-                    '#166534',
-                  fontWeight:
-                    '700',
+                  color: '#166534',
+                  fontWeight: '700',
                   fontSize: 14,
                 }}
               >
-                ¿Olvidaste tu
-                contraseña?
+                ¿Olvidaste tu contraseña?
               </Text>
             </TouchableOpacity>
-          ) : null}
+          )}
 
           {error ? (
             <View
               style={{
-                backgroundColor:
-                  '#FEF2F2',
-
+                backgroundColor: '#FEF2F2',
                 borderRadius: 14,
-
-                paddingHorizontal:
-                  14,
-
-                paddingVertical:
-                  12,
-
+                paddingHorizontal: 14,
+                paddingVertical: 12,
                 marginBottom: 14,
-
-                flexDirection:
-                  'row',
-
-                alignItems:
-                  'flex-start',
+                flexDirection: 'row',
+                alignItems: 'flex-start',
               }}
             >
               <Ionicons
@@ -668,16 +346,10 @@ export default function LoginScreen() {
 
               <Text
                 style={{
-                  color:
-                    '#B91C1C',
-
+                  color: '#B91C1C',
                   marginLeft: 8,
-
-                  fontWeight:
-                    '600',
-
+                  fontWeight: '600',
                   flex: 1,
-
                   lineHeight: 20,
                 }}
               >
@@ -688,68 +360,39 @@ export default function LoginScreen() {
 
           <TouchableOpacity
             activeOpacity={0.85}
-            onPress={() =>
-              void onSubmit()
-            }
+            onPress={() => void onSubmit()}
             disabled={bloqueado}
             style={{
-              backgroundColor:
-                '#166534',
-
+              backgroundColor: '#166534',
               borderRadius: 18,
-
               paddingVertical: 16,
-
-              alignItems:
-                'center',
-
-              justifyContent:
-                'center',
-
+              alignItems: 'center',
+              justifyContent: 'center',
               minHeight: 54,
-
-              opacity:
-                bloqueado
-                  ? 0.7
-                  : 1,
+              opacity: bloqueado ? 0.7 : 1,
             }}
           >
             {loading ? (
-              <ActivityIndicator
-                color="#FFFFFF"
-              />
+              <ActivityIndicator color="#FFFFFF" />
             ) : (
               <Text
                 style={{
-                  color:
-                    '#FFFFFF',
-
-                  fontWeight:
-                    '800',
-
+                  color: '#FFFFFF',
+                  fontWeight: '800',
                   fontSize: 16,
                 }}
               >
-                {mode ===
-                'login'
+                {mode === 'login'
                   ? 'Iniciar sesión'
                   : 'Crear cuenta'}
               </Text>
             )}
           </TouchableOpacity>
 
-          {/*
-          |--------------------------------------------------------------------------
-          | SEPARADOR
-          |--------------------------------------------------------------------------
-          */}
-
           <View
             style={{
-              flexDirection:
-                'row',
-              alignItems:
-                'center',
+              flexDirection: 'row',
+              alignItems: 'center',
               marginVertical: 18,
             }}
           >
@@ -757,8 +400,7 @@ export default function LoginScreen() {
               style={{
                 flex: 1,
                 height: 1,
-                backgroundColor:
-                  '#E5E7EB',
+                backgroundColor: '#E5E7EB',
               }}
             />
 
@@ -777,99 +419,59 @@ export default function LoginScreen() {
               style={{
                 flex: 1,
                 height: 1,
-                backgroundColor:
-                  '#E5E7EB',
+                backgroundColor: '#E5E7EB',
               }}
             />
           </View>
 
-          {/*
-          |--------------------------------------------------------------------------
-          | GOOGLE
-          |--------------------------------------------------------------------------
-          */}
-
           <TouchableOpacity
             activeOpacity={0.8}
-            onPress={() =>
-              void onGoogleLogin()
-            }
+            onPress={onGoogleLogin}
             disabled={bloqueado}
             style={{
               minHeight: 54,
               borderRadius: 18,
               borderWidth: 1,
-              borderColor:
-                '#D1D5DB',
-
-              backgroundColor:
-                '#FFFFFF',
-
-              flexDirection:
-                'row',
-
-              alignItems:
-                'center',
-
-              justifyContent:
-                'center',
-
-              opacity:
-                bloqueado
-                  ? 0.6
-                  : 1,
+              borderColor: '#D1D5DB',
+              backgroundColor: '#FFFFFF',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: bloqueado ? 0.6 : 1,
             }}
           >
-            {googleLoading ? (
-              <ActivityIndicator
-                color="#166534"
-              />
-            ) : (
-              <>
-                <Ionicons
-                  name="logo-google"
-                  size={21}
-                  color="#111827"
-                />
+            <Ionicons
+              name="logo-google"
+              size={21}
+              color="#111827"
+            />
 
-                <Text
-                  style={{
-                    marginLeft: 10,
-                    color:
-                      '#1F2937',
-
-                    fontSize: 16,
-
-                    fontWeight:
-                      '700',
-                  }}
-                >
-                  Continuar con Google
-                </Text>
-              </>
-            )}
+            <Text
+              style={{
+                marginLeft: 10,
+                color: '#1F2937',
+                fontSize: 16,
+                fontWeight: '700',
+              }}
+            >
+              Continuar con Google
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            onPress={
-              cambiarModo
-            }
+            onPress={cambiarModo}
             disabled={bloqueado}
             style={{
               marginTop: 18,
-              alignItems:
-                'center',
+              alignItems: 'center',
               paddingVertical: 4,
             }}
           >
             <Text
               style={{
-                color:
-                  '#166534',
-                fontWeight:
-                  '700',
-                textAlign:
-                  'center',
+                color: '#166534',
+                fontWeight: '700',
+                textAlign: 'center',
               }}
             >
               {mode === 'login'
@@ -880,11 +482,7 @@ export default function LoginScreen() {
         </View>
 
         <TouchableOpacity
-          onPress={() =>
-            router.replace(
-              '/(tabs)'
-            )
-          }
+          onPress={() => router.replace('/(tabs)')}
           disabled={bloqueado}
           style={{
             marginTop: 22,
@@ -898,8 +496,7 @@ export default function LoginScreen() {
               fontSize: 14,
             }}
           >
-            ¿Quieres explorar
-            primero?
+            ¿Quieres explorar primero?
           </Text>
 
           <Text
@@ -910,8 +507,7 @@ export default function LoginScreen() {
               fontSize: 15,
             }}
           >
-            Continuar como
-            invitado
+            Continuar como invitado
           </Text>
         </TouchableOpacity>
 
@@ -925,38 +521,26 @@ export default function LoginScreen() {
             paddingHorizontal: 15,
           }}
         >
-          Al utilizar Yolia
-          aceptas nuestros términos
-          de uso y aviso de
-          privacidad.
+          Al utilizar Yolia aceptas nuestros términos
+          de uso y aviso de privacidad.
         </Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
-/*
-|--------------------------------------------------------------------------
-| CAMPO NORMAL
-|--------------------------------------------------------------------------
-*/
-
 function Field({
   icon,
   ...props
 }: {
-  icon:
-    keyof typeof Ionicons.glyphMap;
-} & ComponentProps<
-  typeof TextInput
->) {
+  icon: keyof typeof Ionicons.glyphMap;
+} & ComponentProps<typeof TextInput>) {
   return (
     <View
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor:
-          '#F3F4F6',
+        backgroundColor: '#F3F4F6',
         borderRadius: 16,
         paddingHorizontal: 14,
         marginBottom: 12,
@@ -984,12 +568,6 @@ function Field({
   );
 }
 
-/*
-|--------------------------------------------------------------------------
-| CAMPO CONTRASEÑA
-|--------------------------------------------------------------------------
-*/
-
 function PasswordField({
   visible,
   onToggle,
@@ -997,16 +575,13 @@ function PasswordField({
 }: {
   visible: boolean;
   onToggle: () => void;
-} & ComponentProps<
-  typeof TextInput
->) {
+} & ComponentProps<typeof TextInput>) {
   return (
     <View
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor:
-          '#F3F4F6',
+        backgroundColor: '#F3F4F6',
         borderRadius: 16,
         paddingHorizontal: 14,
         marginBottom: 12,
@@ -1021,9 +596,7 @@ function PasswordField({
 
       <TextInput
         placeholderTextColor="#9CA3AF"
-        secureTextEntry={
-          !visible
-        }
+        secureTextEntry={!visible}
         autoCapitalize="none"
         autoCorrect={false}
         style={{
@@ -1038,6 +611,12 @@ function PasswordField({
 
       <TouchableOpacity
         onPress={onToggle}
+        disabled={props.editable === false}
+        accessibilityLabel={
+          visible
+            ? 'Ocultar contraseña'
+            : 'Mostrar contraseña'
+        }
         hitSlop={10}
       >
         <Ionicons

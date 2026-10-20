@@ -1,5 +1,7 @@
+import { YoliaColors } from '@/constants/yoliaTheme';
 import { useAuth } from '@/store/authStore';
 import { scanHistory } from '@/store/historyStore';
+
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 
@@ -12,9 +14,22 @@ import {
   View,
 } from 'react-native';
 
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+/*
+|--------------------------------------------------------------------------
+| HISTORIAL
+|--------------------------------------------------------------------------
+*/
+
 export default function HistoryScreen() {
   const router = useRouter();
-  const { user, token, ready } = useAuth();
+
+  const {
+    user,
+    token,
+    ready,
+  } = useAuth();
 
   /*
   |--------------------------------------------------------------------------
@@ -24,19 +39,31 @@ export default function HistoryScreen() {
 
   if (!ready) {
     return (
-      <View
+      <SafeAreaView
         style={{
           flex: 1,
-          backgroundColor: '#F4F6F8',
+          backgroundColor:
+            YoliaColors.background,
           justifyContent: 'center',
           alignItems: 'center',
         }}
       >
         <ActivityIndicator
           size="large"
-          color="#166534"
+          color={YoliaColors.green}
         />
-      </View>
+
+        <Text
+          style={{
+            marginTop: 12,
+            color:
+              YoliaColors.textSecondary,
+            fontSize: 13,
+          }}
+        >
+          Cargando historial...
+        </Text>
+      </SafeAreaView>
     );
   }
 
@@ -48,22 +75,75 @@ export default function HistoryScreen() {
 
   if (!user || !token) {
     return (
-      <View
+      <SafeAreaView
+        edges={[
+          'top',
+          'left',
+          'right',
+        ]}
         style={{
           flex: 1,
-          backgroundColor: '#F4F6F8',
-          paddingTop: 60,
-          paddingHorizontal: 24,
+          backgroundColor:
+            YoliaColors.background,
         }}
       >
-        {/* HEADER */}
+        {/*
+        |--------------------------------------------------------------------------
+        | HEADER
+        |--------------------------------------------------------------------------
+        */}
 
-        <View>
+        <View
+          style={{
+            paddingHorizontal: 20,
+            paddingTop: 12,
+          }}
+        >
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() =>
+              router.back()
+            }
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 13,
+              backgroundColor:
+                YoliaColors.white,
+              borderWidth: 1,
+              borderColor:
+                YoliaColors.border,
+              justifyContent: 'center',
+              alignItems: 'center',
+              marginBottom: 18,
+            }}
+          >
+            <Ionicons
+              name="arrow-back"
+              size={20}
+              color={YoliaColors.green}
+            />
+          </TouchableOpacity>
+
           <Text
             style={{
-              fontSize: 32,
+              color: YoliaColors.green,
+              fontSize: 13,
+              fontWeight: '700',
+              textTransform: 'uppercase',
+              letterSpacing: 1.2,
+            }}
+          >
+            Yolia
+          </Text>
+
+          <Text
+            style={{
+              marginTop: 4,
+              color: YoliaColors.text,
+              fontSize: 30,
+              lineHeight: 36,
               fontWeight: '900',
-              color: '#111827',
             }}
           >
             Historial
@@ -71,59 +151,67 @@ export default function HistoryScreen() {
 
           <Text
             style={{
-              color: '#6B7280',
-              marginTop: 6,
-              fontSize: 15,
+              marginTop: 5,
+              color:
+                YoliaColors.textSecondary,
+              fontSize: 13,
             }}
           >
-            Plantas escaneadas recientemente
+            Tus identificaciones recientes
           </Text>
         </View>
 
-        {/* MENSAJE PARA INVITADO */}
+        {/*
+        |--------------------------------------------------------------------------
+        | MENSAJE INVITADO
+        |--------------------------------------------------------------------------
+        */}
 
         <View
           style={{
             flex: 1,
             justifyContent: 'center',
             alignItems: 'center',
+            paddingHorizontal: 28,
             paddingBottom: 100,
           }}
         >
           <View
             style={{
-              width: 130,
-              height: 130,
-              borderRadius: 65,
-              backgroundColor: '#DCFCE7',
+              width: 104,
+              height: 104,
+              borderRadius: 34,
+              backgroundColor:
+                YoliaColors.greenLight,
               justifyContent: 'center',
               alignItems: 'center',
             }}
           >
             <View
               style={{
-                width: 90,
-                height: 90,
-                borderRadius: 45,
-                backgroundColor: '#BBF7D0',
+                width: 68,
+                height: 68,
+                borderRadius: 23,
+                backgroundColor:
+                  YoliaColors.white,
                 justifyContent: 'center',
                 alignItems: 'center',
               }}
             >
               <Ionicons
                 name="time-outline"
-                size={52}
-                color="#166534"
+                size={34}
+                color={YoliaColors.green}
               />
             </View>
           </View>
 
           <Text
             style={{
-              marginTop: 28,
+              marginTop: 24,
+              color: YoliaColors.text,
               fontSize: 23,
               fontWeight: '900',
-              color: '#111827',
               textAlign: 'center',
             }}
           >
@@ -132,31 +220,33 @@ export default function HistoryScreen() {
 
           <Text
             style={{
-              marginTop: 10,
-              fontSize: 15,
-              color: '#6B7280',
-              textAlign: 'center',
-              lineHeight: 23,
+              marginTop: 9,
+              color:
+                YoliaColors.textSecondary,
+              fontSize: 14,
+              lineHeight: 21,
               maxWidth: 320,
+              textAlign: 'center',
             }}
           >
-            Inicia sesión para guardar las plantas que
-            escanees y consultar tus identificaciones
-            anteriores.
+            Inicia sesión para guardar las
+            plantas que escanees y consultar
+            tus identificaciones anteriores.
           </Text>
-
-          {/* INICIAR SESIÓN */}
 
           <TouchableOpacity
             activeOpacity={0.85}
-            onPress={() => router.push('/login')}
+            onPress={() =>
+              router.push('/login')
+            }
             style={{
-              marginTop: 28,
               width: '100%',
-              maxWidth: 320,
-              height: 54,
-              borderRadius: 18,
-              backgroundColor: '#166534',
+              maxWidth: 330,
+              minHeight: 53,
+              marginTop: 26,
+              borderRadius: 17,
+              backgroundColor:
+                YoliaColors.green,
               flexDirection: 'row',
               justifyContent: 'center',
               alignItems: 'center',
@@ -164,34 +254,44 @@ export default function HistoryScreen() {
           >
             <Ionicons
               name="log-in-outline"
-              size={21}
-              color="#FFFFFF"
+              size={19}
+              color={YoliaColors.white}
             />
 
             <Text
               style={{
-                color: '#FFFFFF',
-                fontSize: 16,
-                fontWeight: '800',
                 marginLeft: 8,
+                color: YoliaColors.white,
+                fontSize: 14,
+                fontWeight: '800',
               }}
             >
               Iniciar sesión
             </Text>
           </TouchableOpacity>
 
-          <Text
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() =>
+              router.push('/catalog')
+            }
             style={{
-              marginTop: 18,
-              color: '#9CA3AF',
-              fontSize: 13,
-              textAlign: 'center',
+              marginTop: 12,
+              padding: 10,
             }}
           >
-            Puedes seguir explorando Yolia sin iniciar sesión.
-          </Text>
+            <Text
+              style={{
+                color: YoliaColors.green,
+                fontSize: 13,
+                fontWeight: '700',
+              }}
+            >
+              Explorar catálogo
+            </Text>
+          </TouchableOpacity>
         </View>
-      </View>
+      </SafeAreaView>
     );
   }
 
@@ -202,47 +302,202 @@ export default function HistoryScreen() {
   */
 
   return (
-    <View
+    <SafeAreaView
+      edges={[
+        'top',
+        'left',
+        'right',
+      ]}
       style={{
         flex: 1,
-        backgroundColor: '#F4F6F8',
-        paddingTop: 60,
-        paddingHorizontal: 20,
+        backgroundColor:
+          YoliaColors.background,
       }}
     >
-      {/* HEADER */}
-
-      <Text
-        style={{
-          fontSize: 32,
-          fontWeight: '900',
-          color: '#111827',
-        }}
-      >
-        Historial
-      </Text>
-
-      <Text
-        style={{
-          color: '#6B7280',
-          marginTop: 6,
-          marginBottom: 30,
-          fontSize: 15,
-        }}
-      >
-        Plantas escaneadas recientemente
-      </Text>
-
-      {/* HISTORIAL */}
-
       <FlatList
         data={scanHistory}
-        keyExtractor={(item) => item.id}
-        showsVerticalScrollIndicator={false}
+        keyExtractor={(item) =>
+          item.id
+        }
+        showsVerticalScrollIndicator={
+          false
+        }
         contentContainerStyle={{
           flexGrow: 1,
-          paddingBottom: 120,
+          paddingHorizontal: 20,
+          paddingTop: 12,
+          paddingBottom: 130,
         }}
+
+        /*
+        |--------------------------------------------------------------------------
+        | HEADER
+        |--------------------------------------------------------------------------
+        */
+
+        ListHeaderComponent={
+          <View
+            style={{
+              marginBottom:
+                scanHistory.length > 0
+                  ? 20
+                  : 0,
+            }}
+          >
+            {/*
+            |--------------------------------------------------------------------------
+            | BOTÓN REGRESAR
+            |--------------------------------------------------------------------------
+            */}
+
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() =>
+                router.back()
+              }
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 13,
+                backgroundColor:
+                  YoliaColors.white,
+                borderWidth: 1,
+                borderColor:
+                  YoliaColors.border,
+                justifyContent: 'center',
+                alignItems: 'center',
+                marginBottom: 18,
+              }}
+            >
+              <Ionicons
+                name="arrow-back"
+                size={20}
+                color={
+                  YoliaColors.green
+                }
+              />
+            </TouchableOpacity>
+
+            {/*
+            |--------------------------------------------------------------------------
+            | TÍTULO
+            |--------------------------------------------------------------------------
+            */}
+
+            <Text
+              style={{
+                color:
+                  YoliaColors.green,
+                fontSize: 13,
+                fontWeight: '700',
+                textTransform:
+                  'uppercase',
+                letterSpacing: 1.2,
+              }}
+            >
+              Yolia
+            </Text>
+
+            <Text
+              style={{
+                marginTop: 4,
+                color:
+                  YoliaColors.text,
+                fontSize: 30,
+                lineHeight: 36,
+                fontWeight: '900',
+              }}
+            >
+              Historial
+            </Text>
+
+            <Text
+              style={{
+                marginTop: 5,
+                color:
+                  YoliaColors.textSecondary,
+                fontSize: 13,
+              }}
+            >
+              Tus identificaciones recientes
+            </Text>
+
+            {/*
+            |--------------------------------------------------------------------------
+            | RESUMEN
+            |--------------------------------------------------------------------------
+            */}
+
+            {scanHistory.length > 0 ? (
+              <View
+                style={{
+                  marginTop: 18,
+                  paddingHorizontal: 14,
+                  paddingVertical: 12,
+                  borderRadius: 16,
+                  backgroundColor:
+                    YoliaColors.greenLight,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                }}
+              >
+                <View
+                  style={{
+                    width: 35,
+                    height: 35,
+                    borderRadius: 11,
+                    backgroundColor:
+                      YoliaColors.white,
+                    justifyContent:
+                      'center',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Ionicons
+                    name="scan-outline"
+                    size={17}
+                    color={
+                      YoliaColors.green
+                    }
+                  />
+                </View>
+
+                <View
+                  style={{
+                    flex: 1,
+                    marginLeft: 10,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color:
+                        YoliaColors.greenDark,
+                      fontSize: 12,
+                      fontWeight: '800',
+                    }}
+                  >
+                    {scanHistory.length}{' '}
+                    {scanHistory.length ===
+                    1
+                      ? 'identificación'
+                      : 'identificaciones'}
+                  </Text>
+
+                  <Text
+                    style={{
+                      marginTop: 2,
+                      color:
+                        YoliaColors.textSecondary,
+                      fontSize: 9,
+                    }}
+                  >
+                    Plantas identificadas con Yolia
+                  </Text>
+                </View>
+              </View>
+            ) : null}
+          </View>
+        }
 
         /*
         |--------------------------------------------------------------------------
@@ -256,32 +511,50 @@ export default function HistoryScreen() {
               flex: 1,
               justifyContent: 'center',
               alignItems: 'center',
-              paddingBottom: 100,
+              paddingBottom: 80,
+              paddingHorizontal: 15,
             }}
           >
             <View
               style={{
-                width: 120,
-                height: 120,
-                borderRadius: 60,
-                backgroundColor: '#DCFCE7',
+                width: 104,
+                height: 104,
+                borderRadius: 34,
+                backgroundColor:
+                  YoliaColors.greenLight,
                 justifyContent: 'center',
                 alignItems: 'center',
               }}
             >
-              <Ionicons
-                name="time-outline"
-                size={58}
-                color="#166534"
-              />
+              <View
+                style={{
+                  width: 68,
+                  height: 68,
+                  borderRadius: 23,
+                  backgroundColor:
+                    YoliaColors.white,
+                  justifyContent:
+                    'center',
+                  alignItems: 'center',
+                }}
+              >
+                <Ionicons
+                  name="time-outline"
+                  size={34}
+                  color={
+                    YoliaColors.green
+                  }
+                />
+              </View>
             </View>
 
             <Text
               style={{
-                marginTop: 22,
-                fontSize: 20,
-                fontWeight: '800',
-                color: '#111827',
+                marginTop: 23,
+                color: YoliaColors.text,
+                fontSize: 21,
+                fontWeight: '900',
+                textAlign: 'center',
               }}
             >
               Aún no hay escaneos
@@ -290,41 +563,51 @@ export default function HistoryScreen() {
             <Text
               style={{
                 marginTop: 8,
-                fontSize: 15,
-                color: '#6B7280',
+                color:
+                  YoliaColors.textSecondary,
+                fontSize: 13,
+                lineHeight: 20,
                 textAlign: 'center',
-                lineHeight: 22,
                 maxWidth: 300,
               }}
             >
-              Las plantas que identifiques con Yolia
-              aparecerán aquí.
+              Las plantas que identifiques
+              con Yolia aparecerán aquí.
             </Text>
 
             <TouchableOpacity
               activeOpacity={0.85}
-              onPress={() => router.push('/scan')}
+              onPress={() =>
+                router.push('/scan')
+              }
               style={{
+                minHeight: 50,
                 marginTop: 22,
-                backgroundColor: '#166534',
-                paddingHorizontal: 22,
-                paddingVertical: 13,
+                paddingHorizontal: 20,
                 borderRadius: 16,
+                backgroundColor:
+                  YoliaColors.green,
                 flexDirection: 'row',
+                justifyContent:
+                  'center',
                 alignItems: 'center',
               }}
             >
               <Ionicons
-                name="camera-outline"
-                size={20}
-                color="#FFFFFF"
+                name="scan-outline"
+                size={19}
+                color={
+                  YoliaColors.white
+                }
               />
 
               <Text
                 style={{
-                  color: '#FFFFFF',
-                  fontWeight: '800',
                   marginLeft: 8,
+                  color:
+                    YoliaColors.white,
+                  fontSize: 13,
+                  fontWeight: '800',
                 }}
               >
                 Escanear planta
@@ -335,101 +618,208 @@ export default function HistoryScreen() {
 
         /*
         |--------------------------------------------------------------------------
-        | TARJETAS
+        | TARJETAS DEL HISTORIAL
         |--------------------------------------------------------------------------
         */
 
         renderItem={({ item }) => (
           <View
             style={{
-              backgroundColor: '#FFFFFF',
-              borderRadius: 28,
-              padding: 16,
-              marginBottom: 18,
+              marginBottom: 12,
+              minHeight: 116,
+              backgroundColor:
+                YoliaColors.white,
+              borderRadius: 20,
+              borderWidth: 1,
+              borderColor:
+                YoliaColors.border,
+              padding: 10,
               flexDirection: 'row',
-
-              shadowColor: '#000000',
-              shadowOpacity: 0.05,
-              shadowRadius: 10,
-
-              shadowOffset: {
-                width: 0,
-                height: 4,
-              },
-
-              elevation: 4,
+              alignItems: 'center',
             }}
           >
-            {/* IMAGEN */}
+            {/*
+            |--------------------------------------------------------------------------
+            | IMAGEN
+            |--------------------------------------------------------------------------
+            */}
 
-            <Image
-              source={{
-                uri: item.image,
-              }}
+            <View
               style={{
-                width: 90,
-                height: 90,
-                borderRadius: 20,
-                marginRight: 16,
+                width: 98,
+                height: 98,
+                borderRadius: 16,
+                overflow: 'hidden',
+                backgroundColor:
+                  YoliaColors.greenLight,
               }}
-            />
+            >
+              {item.image ? (
+                <Image
+                  source={{
+                    uri: item.image,
+                  }}
+                  resizeMode="cover"
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                  }}
+                />
+              ) : (
+                <View
+                  style={{
+                    flex: 1,
+                    justifyContent:
+                      'center',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Ionicons
+                    name="leaf-outline"
+                    size={29}
+                    color={
+                      YoliaColors.green
+                    }
+                  />
+                </View>
+              )}
+            </View>
 
-            {/* INFORMACIÓN */}
+            {/*
+            |--------------------------------------------------------------------------
+            | INFORMACIÓN
+            |--------------------------------------------------------------------------
+            */}
 
             <View
               style={{
                 flex: 1,
-                justifyContent: 'center',
+                marginLeft: 13,
+                paddingVertical: 2,
               }}
             >
-              <Text
+              {/*
+              | ETIQUETA
+              */}
+
+              <View
                 style={{
-                  fontSize: 22,
-                  fontWeight: 'bold',
-                  color: '#111827',
+                  alignSelf:
+                    'flex-start',
+                  paddingHorizontal: 8,
+                  paddingVertical: 4,
+                  borderRadius: 50,
+                  backgroundColor:
+                    YoliaColors.greenLight,
+                }}
+              >
+                <Text
+                  style={{
+                    color:
+                      YoliaColors.greenDark,
+                    fontSize: 8,
+                    fontWeight: '800',
+                  }}
+                >
+                  IDENTIFICADA
+                </Text>
+              </View>
+
+              {/*
+              | NOMBRE
+              */}
+
+              <Text
+                numberOfLines={1}
+                style={{
+                  marginTop: 6,
+                  color:
+                    YoliaColors.text,
+                  fontSize: 16,
+                  fontWeight: '900',
                 }}
               >
                 {item.name}
               </Text>
 
-              <Text
-                style={{
-                  color: '#6B7280',
-                  marginTop: 4,
-                }}
-              >
-                Precisión IA: {item.confidence}
-              </Text>
-
-              <Text
-                numberOfLines={2}
-                style={{
-                  color: '#4B5563',
-                  marginTop: 10,
-                  lineHeight: 22,
-                }}
-              >
-                {item.description}
-              </Text>
+              {/*
+              | PRECISIÓN
+              */}
 
               <View
                 style={{
+                  marginTop: 4,
                   flexDirection: 'row',
                   alignItems: 'center',
-                  marginTop: 12,
                 }}
               >
                 <Ionicons
-                  name="time"
-                  size={16}
-                  color="#166534"
+                  name="sparkles-outline"
+                  size={12}
+                  color={
+                    YoliaColors.green
+                  }
                 />
 
                 <Text
                   style={{
-                    marginLeft: 6,
-                    color: '#166534',
+                    marginLeft: 4,
+                    color:
+                      YoliaColors.textSecondary,
+                    fontSize: 9,
                     fontWeight: '600',
+                  }}
+                >
+                  Precisión IA:{' '}
+                  {item.confidence}
+                </Text>
+              </View>
+
+              {/*
+              | DESCRIPCIÓN
+              */}
+
+              {item.description ? (
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    marginTop: 5,
+                    color:
+                      YoliaColors.textSecondary,
+                    fontSize: 9,
+                    lineHeight: 13,
+                  }}
+                >
+                  {item.description}
+                </Text>
+              ) : null}
+
+              {/*
+              | FECHA
+              */}
+
+              <View
+                style={{
+                  marginTop: 7,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                }}
+              >
+                <Ionicons
+                  name="time-outline"
+                  size={12}
+                  color={
+                    YoliaColors.greenSoft
+                  }
+                />
+
+                <Text
+                  style={{
+                    marginLeft: 4,
+                    color:
+                      YoliaColors.greenSoft,
+                    fontSize: 9,
+                    fontWeight: '700',
                   }}
                 >
                   {item.date}
@@ -439,6 +829,6 @@ export default function HistoryScreen() {
           </View>
         )}
       />
-    </View>
+    </SafeAreaView>
   );
 }
