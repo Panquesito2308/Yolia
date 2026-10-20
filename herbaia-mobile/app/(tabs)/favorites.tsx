@@ -1,40 +1,132 @@
-import {
-  login,
-  register,
-  useAuth,
-} from '@/store/authStore';
+import { YoliaColors } from '@/constants/yoliaTheme';
+import { API_URL } from '@/services/apiUrl';
+import { useAuth } from '@/store/authStore';
+import { useFavorites } from '@/store/favoritesStore';
 
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 
-import {
-  Redirect,
-  useRouter,
-} from 'expo-router';
-
-import {
-  type ComponentProps,
-  useState,
-} from 'react';
+import { useState } from 'react';
 
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
+  FlatList,
+  Image,
+  RefreshControl,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 
+import { SafeAreaView } from 'react-native-safe-area-context';
+
 /*
 |--------------------------------------------------------------------------
-| LOGIN
+| OBTENER URL DE IMAGEN
 |--------------------------------------------------------------------------
 */
 
-export default function LoginScreen() {
+function obtenerImagenPlanta(
+  imagen?: string | null
+) {
+  if (!imagen) {
+    return null;
+  }
+
+  if (
+    imagen.startsWith('http://') ||
+    imagen.startsWith('https://')
+  ) {
+    return imagen;
+  }
+
+  return `${API_URL}/uploads/${imagen}`;
+}
+
+/*
+|--------------------------------------------------------------------------
+| IMAGEN DEL FAVORITO
+|--------------------------------------------------------------------------
+*/
+
+function FavoriteImage({
+  imagen,
+}: {
+  imagen?: string | null;
+}) {
+  const [errorImagen, setErrorImagen] =
+    useState(false);
+
+  const uri =
+    obtenerImagenPlanta(imagen);
+
+  /*
+  |--------------------------------------------------------------------------
+  | FALLBACK
+  |--------------------------------------------------------------------------
+  */
+
+  if (!uri || errorImagen) {
+    return (
+      <View
+        style={{
+          width: 98,
+          height: 98,
+
+          borderRadius: 16,
+
+          backgroundColor:
+            YoliaColors.greenLight,
+
+          justifyContent: 'center',
+          alignItems: 'center',
+        }}
+      >
+        <Ionicons
+          name="leaf-outline"
+          size={34}
+          color={YoliaColors.green}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <Image
+      source={{
+        uri,
+      }}
+      onError={() =>
+        setErrorImagen(true)
+      }
+      resizeMode="cover"
+      style={{
+        width: 98,
+        height: 98,
+
+        borderRadius: 16,
+
+        backgroundColor:
+          YoliaColors.beigeLight,
+      }}
+    />
+  );
+}
+
+/*
+|--------------------------------------------------------------------------
+| FAVORITOS
+|--------------------------------------------------------------------------
+*/
+
+export default function FavoritesScreen() {
   const router = useRouter();
+
+  /*
+  |--------------------------------------------------------------------------
+  | AUTENTICACIÓN
+  |--------------------------------------------------------------------------
+  */
 
   const {
     user,
@@ -43,709 +135,138 @@ export default function LoginScreen() {
 
   /*
   |--------------------------------------------------------------------------
-  | MODO
+  | FAVORITOS
   |--------------------------------------------------------------------------
   */
 
-  const [mode, setMode] =
-    useState<'login' | 'register'>(
-      'login'
-    );
+  const {
+    favorites,
+    loaded,
+    refresh,
+  } = useFavorites();
+
+  const loading =
+    !loaded;
 
   /*
   |--------------------------------------------------------------------------
-  | CAMPOS
+  | CARGANDO SESIÓN
   |--------------------------------------------------------------------------
   */
 
-  const [nombre, setNombre] =
-    useState('');
-
-  const [correo, setCorreo] =
-    useState('');
-
-  const [
-    password,
-    setPassword,
-  ] = useState('');
-
-  const [
-    confirmarPassword,
-    setConfirmarPassword,
-  ] = useState('');
-
-  /*
-  |--------------------------------------------------------------------------
-  | UI
-  |--------------------------------------------------------------------------
-  */
-
-  const [loading, setLoading] =
-    useState(false);
-
-  const [error, setError] =
-    useState('');
-
-  const [
-    mostrarPassword,
-    setMostrarPassword,
-  ] = useState(false);
-
-  const [
-    mostrarConfirmacion,
-    setMostrarConfirmacion,
-  ] = useState(false);
-
-  /*
-  |--------------------------------------------------------------------------
-  | USUARIO YA AUTENTICADO
-  |--------------------------------------------------------------------------
-  */
-
-  if (ready && user) {
+  if (!ready) {
     return (
-      <Redirect href="/(tabs)" />
-    );
-  }
+      <SafeAreaView
+        edges={[
+          'top',
+          'left',
+          'right',
+        ]}
+        style={{
+          flex: 1,
 
-  /*
-  |--------------------------------------------------------------------------
-  | VALIDAR CORREO
-  |--------------------------------------------------------------------------
-  */
+          backgroundColor:
+            YoliaColors.background,
 
-  function correoValido(
-    email: string
-  ) {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
-      email
-    );
-  }
-
-  /*
-  |--------------------------------------------------------------------------
-  | LOGIN / REGISTRO
-  |--------------------------------------------------------------------------
-  */
-
-  async function onSubmit() {
-    if (loading) {
-      return;
-    }
-
-    const email =
-      correo
-        .trim()
-        .toLowerCase();
-
-    const pass =
-      password.trim();
-
-    const name =
-      nombre.trim();
-
-    const confirmacion =
-      confirmarPassword.trim();
-
-    setError('');
-
-    /*
-    |--------------------------------------------------------------------------
-    | VALIDACIONES
-    |--------------------------------------------------------------------------
-    */
-
-    if (!email) {
-      setError(
-        'Escribe tu correo electrónico.'
-      );
-
-      return;
-    }
-
-    if (!correoValido(email)) {
-      setError(
-        'Escribe un correo electrónico válido.'
-      );
-
-      return;
-    }
-
-    if (!pass) {
-      setError(
-        'Escribe tu contraseña.'
-      );
-
-      return;
-    }
-
-    if (pass.length < 8) {
-      setError(
-        'La contraseña debe tener al menos 8 caracteres.'
-      );
-
-      return;
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | VALIDACIONES DE REGISTRO
-    |--------------------------------------------------------------------------
-    */
-
-    if (mode === 'register') {
-      if (name.length < 2) {
-        setError(
-          'Escribe tu nombre.'
-        );
-
-        return;
-      }
-
-      if (!confirmacion) {
-        setError(
-          'Confirma tu contraseña.'
-        );
-
-        return;
-      }
-
-      if (
-        pass !== confirmacion
-      ) {
-        setError(
-          'Las contraseñas no coinciden.'
-        );
-
-        return;
-      }
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | PETICIÓN
-    |--------------------------------------------------------------------------
-    */
-
-    try {
-      setLoading(true);
-
-      if (
-        mode === 'register'
-      ) {
-        await register(
-          name,
-          email,
-          pass
-        );
-      } else {
-        await login(
-          email,
-          pass
-        );
-      }
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : mode === 'login'
-            ? 'No se pudo iniciar sesión.'
-            : 'No se pudo crear la cuenta.'
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  /*
-  |--------------------------------------------------------------------------
-  | CAMBIAR LOGIN / REGISTRO
-  |--------------------------------------------------------------------------
-  */
-
-  function cambiarModo() {
-    setError('');
-
-    setNombre('');
-    setPassword('');
-    setConfirmarPassword('');
-
-    setMostrarPassword(false);
-    setMostrarConfirmacion(false);
-
-    setMode(
-      (modoActual) =>
-        modoActual === 'login'
-          ? 'register'
-          : 'login'
-    );
-  }
-
-  /*
-  |--------------------------------------------------------------------------
-  | RENDER
-  |--------------------------------------------------------------------------
-  */
-
-  return (
-    <KeyboardAvoidingView
-      style={{
-        flex: 1,
-        backgroundColor:
-          '#F4F6F8',
-      }}
-      behavior={
-        Platform.OS === 'ios'
-          ? 'padding'
-          : undefined
-      }
-    >
-      <ScrollView
-        contentContainerStyle={{
-          flexGrow: 1,
-          padding: 24,
-          justifyContent:
-            'center',
+          justifyContent: 'center',
+          alignItems: 'center',
         }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={
-          false
-        }
       >
+        <ActivityIndicator
+          size="large"
+          color={YoliaColors.green}
+        />
 
-        {/*
-        |--------------------------------------------------------------------------
-        | REGRESAR
-        |--------------------------------------------------------------------------
-        */}
-
-        <TouchableOpacity
-          onPress={() =>
-            router.back()
-          }
-          disabled={loading}
+        <Text
           style={{
-            width: 44,
-            height: 44,
-            borderRadius: 22,
+            marginTop: 13,
 
-            backgroundColor:
-              '#FFFFFF',
+            color:
+              YoliaColors.textSecondary,
 
-            justifyContent:
-              'center',
-
-            alignItems:
-              'center',
-
-            marginBottom: 28,
-
-            shadowColor:
-              '#000000',
-
-            shadowOpacity:
-              0.05,
-
-            shadowRadius: 8,
-
-            elevation: 2,
+            fontSize: 13,
           }}
         >
-          <Ionicons
-            name="arrow-back"
-            size={22}
-            color="#166534"
-          />
-        </TouchableOpacity>
+          Cargando...
+        </Text>
+      </SafeAreaView>
+    );
+  }
 
+  /*
+  |--------------------------------------------------------------------------
+  | USUARIO SIN SESIÓN
+  |--------------------------------------------------------------------------
+  */
+
+  if (!user) {
+    return (
+      <SafeAreaView
+        edges={[
+          'top',
+          'left',
+          'right',
+        ]}
+        style={{
+          flex: 1,
+
+          backgroundColor:
+            YoliaColors.background,
+        }}
+      >
         {/*
         |--------------------------------------------------------------------------
-        | LOGO
+        | HEADER
         |--------------------------------------------------------------------------
         */}
 
         <View
           style={{
-            width: 72,
-            height: 72,
-
-            borderRadius: 24,
-
-            backgroundColor:
-              '#166534',
-
-            alignItems:
-              'center',
-
-            justifyContent:
-              'center',
-
-            marginBottom: 18,
+            paddingHorizontal: 20,
+            paddingTop: 12,
           }}
         >
-          <Ionicons
-            name="leaf"
-            size={34}
-            color="#FFFFFF"
-          />
-        </View>
-
-        {/*
-        |--------------------------------------------------------------------------
-        | TÍTULO
-        |--------------------------------------------------------------------------
-        */}
-
-        <Text
-          style={{
-            fontSize: 32,
-            fontWeight: '900',
-            color: '#111827',
-          }}
-        >
-          Yolia
-        </Text>
-
-        <Text
-          style={{
-            marginTop: 8,
-            color: '#6B7280',
-            fontSize: 16,
-            lineHeight: 24,
-          }}
-        >
-          {mode === 'login'
-            ? 'Inicia sesión para guardar tus plantas favoritas y acceder a tus funciones personales.'
-            : 'Crea una cuenta para disfrutar de todas las funciones de Yolia.'}
-        </Text>
-
-        {/*
-        |--------------------------------------------------------------------------
-        | TARJETA
-        |--------------------------------------------------------------------------
-        */}
-
-        <View
-          style={{
-            marginTop: 28,
-
-            backgroundColor:
-              '#FFFFFF',
-
-            borderRadius: 28,
-
-            padding: 20,
-
-            shadowColor:
-              '#000000',
-
-            shadowOpacity:
-              0.06,
-
-            shadowRadius: 16,
-
-            shadowOffset: {
-              width: 0,
-              height: 5,
-            },
-
-            elevation: 4,
-          }}
-        >
-
-          {/*
-          |--------------------------------------------------------------------------
-          | NOMBRE
-          |--------------------------------------------------------------------------
-          */}
-
-          {mode ===
-            'register' && (
-            <Field
-              icon="person-outline"
-              placeholder="Nombre completo"
-              value={nombre}
-              onChangeText={
-                setNombre
-              }
-              autoCapitalize="words"
-              editable={!loading}
-              returnKeyType="next"
-            />
-          )}
-
-          {/*
-          |--------------------------------------------------------------------------
-          | CORREO
-          |--------------------------------------------------------------------------
-          */}
-
-          <Field
-            icon="mail-outline"
-            placeholder="Correo electrónico"
-            value={correo}
-            onChangeText={
-              setCorreo
-            }
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="email-address"
-            editable={!loading}
-            returnKeyType="next"
-          />
-
-          {/*
-          |--------------------------------------------------------------------------
-          | CONTRASEÑA
-          |--------------------------------------------------------------------------
-          */}
-
-          <PasswordField
-            placeholder="Contraseña"
-            value={password}
-            onChangeText={
-              setPassword
-            }
-            visible={
-              mostrarPassword
-            }
-            onToggle={() =>
-              setMostrarPassword(
-                (actual) =>
-                  !actual
-              )
-            }
-            editable={!loading}
-            onSubmitEditing={
-              mode === 'login'
-                ? onSubmit
-                : undefined
-            }
-          />
-
-          {/*
-          |--------------------------------------------------------------------------
-          | CONFIRMAR CONTRASEÑA
-          |--------------------------------------------------------------------------
-          */}
-
-          {mode ===
-            'register' && (
-            <PasswordField
-              placeholder="Confirmar contraseña"
-              value={
-                confirmarPassword
-              }
-              onChangeText={
-                setConfirmarPassword
-              }
-              visible={
-                mostrarConfirmacion
-              }
-              onToggle={() =>
-                setMostrarConfirmacion(
-                  (actual) =>
-                    !actual
-                )
-              }
-              editable={
-                !loading
-              }
-              onSubmitEditing={
-                onSubmit
-              }
-            />
-          )}
-
-          {/*
-          |--------------------------------------------------------------------------
-          | OLVIDASTE CONTRASEÑA
-          |--------------------------------------------------------------------------
-          */}
-
-          {mode === 'login' ? (
-            <TouchableOpacity
-              disabled={loading}
-              onPress={() => {
-                setError(
-                  'La recuperación de contraseña se configurará a continuación.'
-                );
-              }}
-              style={{
-                alignSelf:
-                  'flex-end',
-
-                marginBottom: 18,
-
-                marginTop: 2,
-              }}
-            >
-              <Text
-                style={{
-                  color:
-                    '#166534',
-
-                  fontWeight:
-                    '700',
-
-                  fontSize: 14,
-                }}
-              >
-                ¿Olvidaste tu contraseña?
-              </Text>
-            </TouchableOpacity>
-          ) : null}
-
-          {/*
-          |--------------------------------------------------------------------------
-          | ERROR
-          |--------------------------------------------------------------------------
-          */}
-
-          {error ? (
-            <View
-              style={{
-                backgroundColor:
-                  '#FEF2F2',
-
-                borderRadius: 14,
-
-                paddingHorizontal:
-                  14,
-
-                paddingVertical:
-                  12,
-
-                marginBottom: 14,
-
-                flexDirection:
-                  'row',
-
-                alignItems:
-                  'flex-start',
-              }}
-            >
-              <Ionicons
-                name="alert-circle-outline"
-                size={20}
-                color="#B91C1C"
-              />
-
-              <Text
-                style={{
-                  color:
-                    '#B91C1C',
-
-                  marginLeft: 8,
-
-                  fontWeight:
-                    '600',
-
-                  flex: 1,
-
-                  lineHeight: 20,
-                }}
-              >
-                {error}
-              </Text>
-            </View>
-          ) : null}
-
-          {/*
-          |--------------------------------------------------------------------------
-          | BOTÓN PRINCIPAL
-          |--------------------------------------------------------------------------
-          */}
-
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() =>
-              void onSubmit()
-            }
-            disabled={loading}
+          <Text
             style={{
-              backgroundColor:
-                '#166534',
+              color: YoliaColors.green,
 
-              borderRadius: 18,
+              fontSize: 13,
+              fontWeight: '700',
 
-              paddingVertical: 16,
-
-              alignItems:
-                'center',
-
-              justifyContent:
-                'center',
-
-              minHeight: 54,
-
-              opacity:
-                loading
-                  ? 0.7
-                  : 1,
+              textTransform: 'uppercase',
+              letterSpacing: 1.2,
             }}
           >
-            {loading ? (
-              <ActivityIndicator
-                color="#FFFFFF"
-              />
-            ) : (
-              <Text
-                style={{
-                  color:
-                    '#FFFFFF',
+            Yolia
+          </Text>
 
-                  fontWeight:
-                    '800',
-
-                  fontSize: 16,
-                }}
-              >
-                {mode ===
-                'login'
-                  ? 'Iniciar sesión'
-                  : 'Crear cuenta'}
-              </Text>
-            )}
-          </TouchableOpacity>
-
-          {/*
-          |--------------------------------------------------------------------------
-          | CAMBIAR MODO
-          |--------------------------------------------------------------------------
-          */}
-
-          <TouchableOpacity
-            onPress={
-              cambiarModo
-            }
-            disabled={loading}
+          <Text
             style={{
-              marginTop: 18,
+              marginTop: 4,
 
-              alignItems:
-                'center',
+              color: YoliaColors.text,
 
-              paddingVertical: 4,
+              fontSize: 30,
+              lineHeight: 36,
+
+              fontWeight: '900',
             }}
           >
-            <Text
-              style={{
-                color:
-                  '#166534',
+            Favoritos
+          </Text>
 
-                fontWeight:
-                  '700',
+          <Text
+            style={{
+              marginTop: 5,
 
-                textAlign:
-                  'center',
-              }}
-            >
-              {mode === 'login'
-                ? '¿No tienes cuenta? Regístrate'
-                : '¿Ya tienes cuenta? Inicia sesión'}
-            </Text>
-          </TouchableOpacity>
+              color:
+                YoliaColors.textSecondary,
+
+              fontSize: 13,
+            }}
+          >
+            Tus plantas favoritas en un solo lugar.
+          </Text>
         </View>
 
         {/*
@@ -754,211 +275,903 @@ export default function LoginScreen() {
         |--------------------------------------------------------------------------
         */}
 
-        <TouchableOpacity
-          onPress={() =>
-            router.replace(
-              '/(tabs)'
-            )
-          }
-          disabled={loading}
+        <View
           style={{
-            marginTop: 22,
+            flex: 1,
+
+            justifyContent: 'center',
             alignItems: 'center',
-            paddingVertical: 10,
+
+            paddingHorizontal: 28,
+            paddingBottom: 110,
           }}
         >
+          {/*
+          |--------------------------------------------------------------------------
+          | ICONO
+          |--------------------------------------------------------------------------
+          */}
+
+          <View
+            style={{
+              width: 100,
+              height: 100,
+
+              borderRadius: 32,
+
+              backgroundColor:
+                YoliaColors.greenLight,
+
+              justifyContent: 'center',
+              alignItems: 'center',
+            }}
+          >
+            <View
+              style={{
+                width: 66,
+                height: 66,
+
+                borderRadius: 23,
+
+                backgroundColor:
+                  YoliaColors.white,
+
+                justifyContent: 'center',
+                alignItems: 'center',
+
+                shadowColor: '#000',
+                shadowOpacity: 0.05,
+                shadowRadius: 8,
+
+                shadowOffset: {
+                  width: 0,
+                  height: 3,
+                },
+
+                elevation: 2,
+              }}
+            >
+              <Ionicons
+                name="heart-outline"
+                size={34}
+                color={YoliaColors.green}
+              />
+            </View>
+          </View>
+
+          {/*
+          |--------------------------------------------------------------------------
+          | TEXTO
+          |--------------------------------------------------------------------------
+          */}
+
           <Text
             style={{
-              color: '#6B7280',
+              marginTop: 24,
+
+              color: YoliaColors.text,
+
+              fontSize: 23,
+              fontWeight: '900',
+
+              textAlign: 'center',
+            }}
+          >
+            Guarda tus plantas favoritas
+          </Text>
+
+          <Text
+            style={{
+              marginTop: 9,
+
+              maxWidth: 325,
+
+              color:
+                YoliaColors.textSecondary,
+
               fontSize: 14,
+              lineHeight: 21,
+
+              textAlign: 'center',
             }}
           >
-            ¿Quieres explorar primero?
+            Inicia sesión para guardar las plantas
+            que te interesan y encontrarlas
+            fácilmente cuando las necesites.
           </Text>
 
-          <Text
+          {/*
+          |--------------------------------------------------------------------------
+          | INICIAR SESIÓN
+          |--------------------------------------------------------------------------
+          */}
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() =>
+              router.push('/login')
+            }
             style={{
-              color: '#166534',
-              fontWeight: '800',
-              marginTop: 3,
-              fontSize: 15,
+              width: '100%',
+
+              marginTop: 26,
+
+              minHeight: 53,
+
+              borderRadius: 17,
+
+              backgroundColor:
+                YoliaColors.green,
+
+              flexDirection: 'row',
+
+              alignItems: 'center',
+              justifyContent: 'center',
+
+              shadowColor:
+                YoliaColors.greenDark,
+
+              shadowOpacity: 0.15,
+              shadowRadius: 8,
+
+              shadowOffset: {
+                width: 0,
+                height: 4,
+              },
+
+              elevation: 3,
             }}
           >
-            Continuar como invitado
-          </Text>
-        </TouchableOpacity>
+            <Ionicons
+              name="person-outline"
+              size={19}
+              color={YoliaColors.white}
+            />
 
-        {/*
-        |--------------------------------------------------------------------------
-        | LEGALES
-        |--------------------------------------------------------------------------
-        */}
+            <Text
+              style={{
+                marginLeft: 8,
 
-        <Text
-          style={{
-            marginTop: 16,
+                color: YoliaColors.white,
 
-            color: '#9CA3AF',
+                fontSize: 14,
+                fontWeight: '800',
+              }}
+            >
+              Iniciar sesión
+            </Text>
+          </TouchableOpacity>
 
-            textAlign: 'center',
+          {/*
+          |--------------------------------------------------------------------------
+          | CATÁLOGO
+          |--------------------------------------------------------------------------
+          */}
 
-            lineHeight: 19,
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() =>
+              router.push('/catalog')
+            }
+            style={{
+              marginTop: 12,
 
-            fontSize: 12,
+              paddingVertical: 11,
+              paddingHorizontal: 20,
 
-            paddingHorizontal: 15,
-          }}
-        >
-          Al utilizar Yolia aceptas
-          nuestros términos de uso y
-          aviso de privacidad.
-        </Text>
+              flexDirection: 'row',
+              alignItems: 'center',
+            }}
+          >
+            <Ionicons
+              name="leaf-outline"
+              size={16}
+              color={YoliaColors.green}
+            />
 
-      </ScrollView>
-    </KeyboardAvoidingView>
-  );
-}
+            <Text
+              style={{
+                marginLeft: 6,
 
-/*
-|--------------------------------------------------------------------------
-| CAMPO NORMAL
-|--------------------------------------------------------------------------
-*/
+                color: YoliaColors.green,
 
-function Field({
-  icon,
-  ...props
-}: {
-  icon:
-    keyof typeof Ionicons.glyphMap;
-} & ComponentProps<
-  typeof TextInput
->) {
+                fontSize: 13,
+                fontWeight: '700',
+              }}
+            >
+              Seguir explorando
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | USUARIO CON SESIÓN
+  |--------------------------------------------------------------------------
+  */
+
   return (
-    <View
+    <SafeAreaView
+      edges={[
+        'top',
+        'left',
+        'right',
+      ]}
       style={{
-        flexDirection: 'row',
-
-        alignItems: 'center',
+        flex: 1,
 
         backgroundColor:
-          '#F3F4F6',
-
-        borderRadius: 16,
-
-        paddingHorizontal: 14,
-
-        marginBottom: 12,
-
-        minHeight: 54,
+          YoliaColors.background,
       }}
     >
-      <Ionicons
-        name={icon}
-        size={19}
-        color="#6B7280"
-      />
+      <FlatList
+        data={favorites}
 
-      <TextInput
-        placeholderTextColor="#9CA3AF"
-        style={{
-          flex: 1,
-
-          paddingVertical: 14,
-
-          paddingLeft: 10,
-
-          fontSize: 16,
-
-          color: '#111827',
-        }}
-        {...props}
-      />
-    </View>
-  );
-}
-
-/*
-|--------------------------------------------------------------------------
-| CAMPO CONTRASEÑA
-|--------------------------------------------------------------------------
-*/
-
-function PasswordField({
-  visible,
-  onToggle,
-  ...props
-}: {
-  visible: boolean;
-  onToggle: () => void;
-} & ComponentProps<
-  typeof TextInput
->) {
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-
-        alignItems: 'center',
-
-        backgroundColor:
-          '#F3F4F6',
-
-        borderRadius: 16,
-
-        paddingHorizontal: 14,
-
-        marginBottom: 12,
-
-        minHeight: 54,
-      }}
-    >
-      <Ionicons
-        name="lock-closed-outline"
-        size={19}
-        color="#6B7280"
-      />
-
-      <TextInput
-        placeholderTextColor="#9CA3AF"
-
-        secureTextEntry={
-          !visible
+        keyExtractor={(
+          item,
+          index
+        ) =>
+          String(
+            item.id_planta ??
+              index
+          )
         }
 
-        autoCapitalize="none"
+        showsVerticalScrollIndicator={
+          false
+        }
 
-        autoCorrect={false}
+        /*
+        |--------------------------------------------------------------------------
+        | REFRESH
+        |--------------------------------------------------------------------------
+        */
 
-        style={{
-          flex: 1,
+        refreshControl={
+          <RefreshControl
+            refreshing={false}
+            onRefresh={() => {
+              refresh().catch(
+                () => {}
+              );
+            }}
+            tintColor={
+              YoliaColors.green
+            }
+            colors={[
+              YoliaColors.green,
+            ]}
+          />
+        }
 
-          paddingVertical: 14,
+        /*
+        |--------------------------------------------------------------------------
+        | ESPACIADO
+        |--------------------------------------------------------------------------
+        */
 
-          paddingHorizontal: 10,
+        contentContainerStyle={{
+          paddingHorizontal: 20,
 
-          fontSize: 16,
+          paddingTop: 12,
+          paddingBottom: 130,
 
-          color: '#111827',
+          flexGrow:
+            favorites.length === 0
+              ? 1
+              : undefined,
         }}
 
-        {...props}
-      />
+        /*
+        |--------------------------------------------------------------------------
+        | HEADER
+        |--------------------------------------------------------------------------
+        */
 
-      <TouchableOpacity
-        onPress={onToggle}
-        hitSlop={10}
-      >
-        <Ionicons
-          name={
-            visible
-              ? 'eye-off-outline'
-              : 'eye-outline'
-          }
-          size={21}
-          color="#6B7280"
-        />
-      </TouchableOpacity>
-    </View>
+        ListHeaderComponent={
+          <View
+            style={{
+              marginBottom: 24,
+            }}
+          >
+            {/*
+            |--------------------------------------------------------------------------
+            | TÍTULO
+            |--------------------------------------------------------------------------
+            */}
+
+            <Text
+              style={{
+                color: YoliaColors.green,
+
+                fontSize: 13,
+                fontWeight: '700',
+
+                textTransform:
+                  'uppercase',
+
+                letterSpacing: 1.2,
+              }}
+            >
+              Yolia
+            </Text>
+
+            <View
+              style={{
+                marginTop: 4,
+
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent:
+                  'space-between',
+              }}
+            >
+              <View
+                style={{
+                  flex: 1,
+                }}
+              >
+                <Text
+                  style={{
+                    color:
+                      YoliaColors.text,
+
+                    fontSize: 30,
+                    lineHeight: 36,
+
+                    fontWeight: '900',
+                  }}
+                >
+                  Favoritos
+                </Text>
+
+                <Text
+                  style={{
+                    marginTop: 4,
+
+                    color:
+                      YoliaColors.textSecondary,
+
+                    fontSize: 13,
+                  }}
+                >
+                  {favorites.length === 1
+                    ? '1 planta guardada'
+                    : `${favorites.length} plantas guardadas`}
+                </Text>
+              </View>
+
+              {/*
+              |--------------------------------------------------------------------------
+              | CORAZÓN
+              |--------------------------------------------------------------------------
+              */}
+
+              <View
+                style={{
+                  width: 48,
+                  height: 48,
+
+                  borderRadius: 16,
+
+                  backgroundColor:
+                    YoliaColors.greenLight,
+
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                }}
+              >
+                <Ionicons
+                  name="heart"
+                  size={23}
+                  color={
+                    YoliaColors.green
+                  }
+                />
+              </View>
+            </View>
+
+            {/*
+            |--------------------------------------------------------------------------
+            | MENSAJE
+            |--------------------------------------------------------------------------
+            */}
+
+            {favorites.length > 0 && (
+              <View
+                style={{
+                  marginTop: 20,
+
+                  paddingHorizontal: 15,
+                  paddingVertical: 13,
+
+                  borderRadius: 16,
+
+                  backgroundColor:
+                    YoliaColors.beigeLight,
+
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                }}
+              >
+                <View
+                  style={{
+                    width: 34,
+                    height: 34,
+
+                    borderRadius: 11,
+
+                    backgroundColor:
+                      YoliaColors.white,
+
+                    justifyContent:
+                      'center',
+
+                    alignItems: 'center',
+                  }}
+                >
+                  <Ionicons
+                    name="bookmark-outline"
+                    size={17}
+                    color={
+                      YoliaColors.green
+                    }
+                  />
+                </View>
+
+                <Text
+                  style={{
+                    flex: 1,
+
+                    marginLeft: 10,
+
+                    color:
+                      YoliaColors.textSecondary,
+
+                    fontSize: 11,
+                    lineHeight: 16,
+                  }}
+                >
+                  Aquí encontrarás las plantas que
+                  has guardado para consultar más
+                  adelante.
+                </Text>
+              </View>
+            )}
+          </View>
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | SIN FAVORITOS
+        |--------------------------------------------------------------------------
+        */
+
+        ListEmptyComponent={
+          loading ? (
+            <View
+              style={{
+                flex: 1,
+
+                justifyContent:
+                  'center',
+
+                alignItems: 'center',
+
+                paddingBottom: 100,
+              }}
+            >
+              <ActivityIndicator
+                size="large"
+                color={
+                  YoliaColors.green
+                }
+              />
+
+              <Text
+                style={{
+                  marginTop: 12,
+
+                  color:
+                    YoliaColors.textSecondary,
+
+                  fontSize: 13,
+                }}
+              >
+                Cargando favoritos...
+              </Text>
+            </View>
+          ) : (
+            <View
+              style={{
+                flex: 1,
+
+                justifyContent:
+                  'center',
+
+                alignItems: 'center',
+
+                paddingHorizontal: 20,
+                paddingBottom: 100,
+              }}
+            >
+              {/*
+              |--------------------------------------------------------------------------
+              | ICONO VACÍO
+              |--------------------------------------------------------------------------
+              */}
+
+              <View
+                style={{
+                  width: 100,
+                  height: 100,
+
+                  borderRadius: 32,
+
+                  backgroundColor:
+                    YoliaColors.beigeLight,
+
+                  justifyContent:
+                    'center',
+
+                  alignItems: 'center',
+                }}
+              >
+                <View
+                  style={{
+                    width: 65,
+                    height: 65,
+
+                    borderRadius: 22,
+
+                    backgroundColor:
+                      YoliaColors.white,
+
+                    justifyContent:
+                      'center',
+
+                    alignItems: 'center',
+                  }}
+                >
+                  <Ionicons
+                    name="heart-outline"
+                    size={32}
+                    color={
+                      YoliaColors.greenSoft
+                    }
+                  />
+                </View>
+              </View>
+
+              <Text
+                style={{
+                  marginTop: 22,
+
+                  color:
+                    YoliaColors.text,
+
+                  fontSize: 21,
+                  fontWeight: '900',
+
+                  textAlign: 'center',
+                }}
+              >
+                Aún no tienes favoritos
+              </Text>
+
+              <Text
+                style={{
+                  marginTop: 8,
+
+                  maxWidth: 310,
+
+                  color:
+                    YoliaColors.textSecondary,
+
+                  fontSize: 13,
+                  lineHeight: 20,
+
+                  textAlign: 'center',
+                }}
+              >
+                Explora el catálogo y guarda las
+                plantas que quieras consultar más
+                adelante.
+              </Text>
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() =>
+                  router.push('/catalog')
+                }
+                style={{
+                  marginTop: 22,
+
+                  minHeight: 49,
+
+                  paddingHorizontal: 22,
+
+                  borderRadius: 16,
+
+                  backgroundColor:
+                    YoliaColors.green,
+
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent:
+                    'center',
+                }}
+              >
+                <Ionicons
+                  name="leaf-outline"
+                  size={18}
+                  color={
+                    YoliaColors.white
+                  }
+                />
+
+                <Text
+                  style={{
+                    marginLeft: 7,
+
+                    color:
+                      YoliaColors.white,
+
+                    fontSize: 13,
+                    fontWeight: '800',
+                  }}
+                >
+                  Explorar plantas
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | TARJETA DE FAVORITO
+        |--------------------------------------------------------------------------
+        */
+
+        renderItem={({
+          item,
+        }) => (
+          <TouchableOpacity
+            activeOpacity={0.88}
+
+            onPress={() => {
+              router.push({
+                pathname:
+                  '/plant/[id]',
+
+                params: {
+                  id:
+                    item.id_planta.toString(),
+                },
+              });
+            }}
+
+            style={{
+              minHeight: 116,
+
+              marginBottom: 11,
+
+              padding: 9,
+
+              borderRadius: 20,
+
+              backgroundColor:
+                YoliaColors.white,
+
+              borderWidth: 1,
+              borderColor:
+                YoliaColors.border,
+
+              flexDirection: 'row',
+              alignItems: 'center',
+
+              shadowColor: '#000',
+              shadowOpacity: 0.025,
+              shadowRadius: 6,
+
+              shadowOffset: {
+                width: 0,
+                height: 3,
+              },
+
+              elevation: 1,
+            }}
+          >
+            {/*
+            |--------------------------------------------------------------------------
+            | IMAGEN
+            |--------------------------------------------------------------------------
+            */}
+
+            <FavoriteImage
+              imagen={
+                item.imagen_principal
+              }
+            />
+
+            {/*
+            |--------------------------------------------------------------------------
+            | INFORMACIÓN
+            |--------------------------------------------------------------------------
+            */}
+
+            <View
+              style={{
+                flex: 1,
+
+                marginLeft: 14,
+
+                paddingVertical: 5,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems:
+                    'flex-start',
+                }}
+              >
+                <View
+                  style={{
+                    flex: 1,
+                  }}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color:
+                        YoliaColors.text,
+
+                      fontSize: 16,
+                      fontWeight: '800',
+                    }}
+                  >
+                    {item.nombre_comun}
+                  </Text>
+
+                  {item.nombre_cientifico ? (
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        marginTop: 3,
+
+                        color:
+                          YoliaColors.textSecondary,
+
+                        fontSize: 11,
+
+                        fontStyle:
+                          'italic',
+                      }}
+                    >
+                      {
+                        item.nombre_cientifico
+                      }
+                    </Text>
+                  ) : null}
+                </View>
+
+                {/*
+                |--------------------------------------------------------------------------
+                | FLECHA
+                |--------------------------------------------------------------------------
+                */}
+
+                <View
+                  style={{
+                    width: 30,
+                    height: 30,
+
+                    borderRadius: 11,
+
+                    backgroundColor:
+                      YoliaColors.greenLight,
+
+                    justifyContent:
+                      'center',
+
+                    alignItems: 'center',
+                  }}
+                >
+                  <Ionicons
+                    name="chevron-forward"
+                    size={16}
+                    color={
+                      YoliaColors.green
+                    }
+                  />
+                </View>
+              </View>
+
+              {/*
+              |--------------------------------------------------------------------------
+              | CATEGORÍA
+              |--------------------------------------------------------------------------
+              */}
+
+              {item.categoria ? (
+                <View
+                  style={{
+                    alignSelf:
+                      'flex-start',
+
+                    marginTop: 11,
+
+                    paddingHorizontal: 9,
+                    paddingVertical: 5,
+
+                    borderRadius: 20,
+
+                    backgroundColor:
+                      YoliaColors.greenLight,
+                  }}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      maxWidth: 140,
+
+                      color:
+                        YoliaColors.greenDark,
+
+                      fontSize: 10,
+                      fontWeight: '700',
+                    }}
+                  >
+                    {item.categoria}
+                  </Text>
+                </View>
+              ) : null}
+
+              {/*
+              |--------------------------------------------------------------------------
+              | GUARDADA
+              |--------------------------------------------------------------------------
+              */}
+
+              <View
+                style={{
+                  marginTop: 7,
+
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                }}
+              >
+                <Ionicons
+                  name="heart"
+                  size={13}
+                  color={
+                    YoliaColors.green
+                  }
+                />
+
+                <Text
+                  style={{
+                    marginLeft: 5,
+
+                    color:
+                      YoliaColors.textSecondary,
+
+                    fontSize: 10,
+                    fontWeight: '600',
+                  }}
+                >
+                  Guardada
+                </Text>
+              </View>
+            </View>
+          </TouchableOpacity>
+        )}
+      />
+    </SafeAreaView>
   );
 }

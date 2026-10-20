@@ -4,7 +4,7 @@ import {
   iniciarSesionGoogle,
   obtenerSesion,
   registrarUsuario,
-  Usuario,
+  type Usuario,
 } from '@/services/authApi';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -12,11 +12,7 @@ import { useSyncExternalStore } from 'react';
 
 const TOKEN_KEY = 'herbaia.token';
 
-/*
-|--------------------------------------------------------------------------
-| ESTADO DE AUTENTICACIÓN
-|--------------------------------------------------------------------------
-*/
+// ESTADO DE AUTENTICACIÓN
 
 type AuthState = {
   ready: boolean;
@@ -30,24 +26,15 @@ let state: AuthState = {
   user: null,
 };
 
-/*
-|--------------------------------------------------------------------------
-| LISTENERS
-|--------------------------------------------------------------------------
-*/
+// LISTENERS
 
-const listeners =
-  new Set<() => void>();
+const listeners = new Set<() => void>();
 
 function emit() {
-  listeners.forEach(
-    (listener) => listener()
-  );
+  listeners.forEach((listener) => listener());
 }
 
-function setState(
-  patch: Partial<AuthState>
-) {
+function setState(patch: Partial<AuthState>) {
   state = {
     ...state,
     ...patch,
@@ -56,15 +43,9 @@ function setState(
   emit();
 }
 
-/*
-|--------------------------------------------------------------------------
-| SUSCRIPCIÓN
-|--------------------------------------------------------------------------
-*/
+// SUSCRIPCIÓN
 
-export function subscribeAuth(
-  listener: () => void
-) {
+export function subscribeAuth(listener: () => void) {
   listeners.add(listener);
 
   return () => {
@@ -72,30 +53,19 @@ export function subscribeAuth(
   };
 }
 
-/*
-|--------------------------------------------------------------------------
-| OBTENER ESTADO
-|--------------------------------------------------------------------------
-*/
+// OBTENER ESTADO
 
 export function getAuthState() {
   return state;
 }
 
-/*
-|--------------------------------------------------------------------------
-| GUARDAR SESIÓN
-|--------------------------------------------------------------------------
-*/
+// GUARDAR SESIÓN
 
 async function guardarSesion(
   token: string,
   usuario: Usuario
 ) {
-  await AsyncStorage.setItem(
-    TOKEN_KEY,
-    token
-  );
+  await AsyncStorage.setItem(TOKEN_KEY, token);
 
   setState({
     ready: true,
@@ -104,18 +74,11 @@ async function guardarSesion(
   });
 }
 
-/*
-|--------------------------------------------------------------------------
-| CARGAR SESIÓN
-|--------------------------------------------------------------------------
-*/
+// CARGAR SESIÓN
 
 export async function loadSession() {
   try {
-    const token =
-      await AsyncStorage.getItem(
-        TOKEN_KEY
-      );
+    const token = await AsyncStorage.getItem(TOKEN_KEY);
 
     if (!token) {
       setState({
@@ -127,8 +90,7 @@ export async function loadSession() {
       return;
     }
 
-    const user =
-      await obtenerSesion(token);
+    const user = await obtenerSesion(token);
 
     setState({
       ready: true,
@@ -136,168 +98,110 @@ export async function loadSession() {
       user,
     });
   } catch {
-    await AsyncStorage.removeItem(
-      TOKEN_KEY
-    );
-
-    setState({
-      ready: true,
-      token: null,
-      user: null,
-    });
+    try {
+      await AsyncStorage.removeItem(TOKEN_KEY);
+    } finally {
+      setState({
+        ready: true,
+        token: null,
+        user: null,
+      });
+    }
   }
 }
 
-/*
-|--------------------------------------------------------------------------
-| LOGIN NORMAL
-|--------------------------------------------------------------------------
-*/
+// LOGIN CON CORREO Y CONTRASEÑA
 
 export async function login(
   correo: string,
   password: string
 ) {
-  const {
-    usuario,
-    token,
-  } = await iniciarSesion(
+  const { usuario, token } = await iniciarSesion(
     correo,
     password
   );
 
-  await guardarSesion(
-    token,
-    usuario
-  );
+  await guardarSesion(token, usuario);
 }
 
-/*
-|--------------------------------------------------------------------------
-| LOGIN GOOGLE
-|--------------------------------------------------------------------------
-*/
+// INTERCAMBIAR CREDENCIAL DE GOOGLE CON LA API
+// Esta función no abre el inicio de sesión nativo de Google.
 
 export async function loginWithGoogle(
   credential: string
 ) {
-  const {
-    usuario,
-    token,
-  } = await iniciarSesionGoogle(
-    credential
-  );
+  const { usuario, token } =
+    await iniciarSesionGoogle(credential);
 
-  await guardarSesion(
-    token,
-    usuario
-  );
+  await guardarSesion(token, usuario);
 }
 
-/*
-|--------------------------------------------------------------------------
-| REGISTRO
-|--------------------------------------------------------------------------
-*/
+// REGISTRO
 
 export async function register(
   nombre: string,
   correo: string,
   password: string
 ) {
-  const {
-    usuario,
-    token,
-  } = await registrarUsuario(
+  const { usuario, token } = await registrarUsuario(
     nombre,
     correo,
     password
   );
 
-  await guardarSesion(
-    token,
-    usuario
-  );
+  await guardarSesion(token, usuario);
 }
 
-/*
-|--------------------------------------------------------------------------
-| ACTUALIZAR USUARIO LOCAL
-|--------------------------------------------------------------------------
-*/
+// ACTUALIZAR USUARIO LOCAL
 
-export function updateAuthUser(
-  user: Usuario
-) {
-  setState({
-    user,
-  });
+export function updateAuthUser(user: Usuario) {
+  setState({ user });
 }
 
-/*
-|--------------------------------------------------------------------------
-| REFRESCAR USUARIO
-|--------------------------------------------------------------------------
-*/
+// REFRESCAR USUARIO
 
 export async function refreshAuthUser() {
   const token = state.token;
 
   if (!token) {
-    throw new Error(
-      'No existe una sesión activa'
-    );
+    throw new Error('No existe una sesión activa');
   }
 
-  const user =
-    await obtenerSesion(token);
+  const user = await obtenerSesion(token);
 
-  setState({
-    user,
-  });
+  setState({ user });
 
   return user;
 }
 
-/*
-|--------------------------------------------------------------------------
-| CERRAR SESIÓN
-|--------------------------------------------------------------------------
-*/
+// CERRAR SESIÓN DE YOLIA
 
 export async function logout() {
   const token = state.token;
 
   if (token) {
     try {
-      await cerrarSesionApi(
-        token
+      await cerrarSesionApi(token);
+    } catch (error) {
+      console.warn(
+        'No se pudo cerrar la sesión en el servidor:',
+        error
       );
-    } catch {
-      /*
-      |--------------------------------------------------------------------------
-      | Aunque falle la API cerramos localmente.
-      |--------------------------------------------------------------------------
-      */
     }
   }
 
-  await AsyncStorage.removeItem(
-    TOKEN_KEY
-  );
-
-  setState({
-    token: null,
-    user: null,
-    ready: true,
-  });
+  try {
+    await AsyncStorage.removeItem(TOKEN_KEY);
+  } finally {
+    setState({
+      token: null,
+      user: null,
+      ready: true,
+    });
+  }
 }
 
-/*
-|--------------------------------------------------------------------------
-| HOOK
-|--------------------------------------------------------------------------
-*/
+// HOOK
 
 export function useAuth() {
   return useSyncExternalStore(

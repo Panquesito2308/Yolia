@@ -3,6 +3,40 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const TOKEN_KEY = 'herbaia.token';
 
+function convertirTexto(valor: unknown): string | null {
+  if (typeof valor === 'string') {
+    return valor.trim() || null;
+  }
+
+  if (Array.isArray(valor)) {
+    const textos = valor
+      .map(convertirTexto)
+      .filter((texto): texto is string => texto !== null);
+
+    return textos.length ? textos.join('\n') : null;
+  }
+
+  return null;
+}
+
+function normalizarPlanta(planta: PlantaApi): PlantaApi {
+  const datos = planta as PlantaApi & {
+    imagen?: unknown;
+    familia?: unknown;
+  };
+
+  return {
+    ...planta,
+    imagen_principal:
+      convertirTexto(datos.imagen_principal) ||
+      convertirTexto(datos.imagen),
+    familia_botanica:
+      convertirTexto(datos.familia_botanica) ||
+      convertirTexto(datos.familia),
+    beneficios: convertirTexto(datos.beneficios),
+  };
+}
+
 /*
 |--------------------------------------------------------------------------
 | TIPOS
@@ -10,99 +44,57 @@ const TOKEN_KEY = 'herbaia.token';
 */
 
 export interface PlantaApi {
-  // 1
   id_planta: number;
-
-  // 2
   nombre_comun: string;
-
-  // 3
   nombre_cientifico: string;
 
-  // 4
   familia_botanica?: string | null;
-
-  // 5
   descripcion?: string | null;
 
-  // 6
   id_categoria?: number | null;
-
-  // Campo adicional obtenido mediante JOIN
   categoria?: string | null;
 
-  // 7
   imagen_principal?: string | null;
 
-  // 8
   habitat?: string | null;
-
-  // 9
   distribucion_geografica?: string | null;
 
-  // 10
   indicaciones?: string | null;
-
-  // 11
   beneficios?: string | null;
 
-  // 12
   parte_utilizada?: string | null;
-
-  // 13
   preparacion?: string | null;
-
-  // 14
   administracion?: string | null;
-
-  // 15
   dosis?: string | null;
 
-  // 16
   contraindicaciones?: string | null;
-
-  // 17
   efectos_secundarios?: string | null;
-
-  // 18
   interacciones?: string | null;
-
-  // 19
   embarazo_lactancia?: string | null;
 
-  // 20
   nivel_evidencia?: string | null;
-
-  // 21
   presentaciones?: string | null;
 
-  // 22
   created_at?: string | null;
-
-  // 23
   updated_at?: string | null;
 
-  // 24
   estado_revision?: string | null;
-
-  // 25
   aprobado_por?: number | null;
-
-  // 26
   fecha_aprobacion?: string | null;
-
-  // 27
   observaciones_revision?: string | null;
-
-  /*
-  |--------------------------------------------------------------------------
-  | CAMPOS ADICIONALES DE JOINS
-  |--------------------------------------------------------------------------
-  */
 
   centro_investigacion?: string | null;
   investigador?: string | null;
   nombre_aprobador?: string | null;
+
+  /*
+  |--------------------------------------------------------------------------
+  | CAMPOS DE FAVORITOS
+  |--------------------------------------------------------------------------
+  */
+
+  id_favorito?: number;
+  id_usuario?: number;
 }
 
 /*
@@ -117,11 +109,18 @@ interface RespuestaPlanta {
   mensaje?: string;
 }
 
-interface RespuestaFavoritos {
+interface RespuestaGeneral {
   ok?: boolean;
-  total?: number;
-  favoritos?: PlantaApi[];
   mensaje?: string;
+
+  favorito?: {
+    id_favorito?: number;
+    id_usuario?: number;
+    id_planta?: number;
+    nombre_comun?: string;
+  };
+
+  id_planta?: number;
 }
 
 /*
@@ -212,18 +211,20 @@ export async function obtenerPlantas(
       );
     }
 
-    const datos =
-      await leerJson<PlantaApi[]>(
-        respuesta
-      );
+    const datos = await leerJson<
+  PlantaApi[] | { ok?: boolean; plantas?: PlantaApi[] }
+>(respuesta);
 
-    if (!Array.isArray(datos)) {
-      throw new Error(
-        'La API devolvió un formato de plantas inesperado'
-      );
-    }
+const plantas = Array.isArray(datos)
+  ? datos
+  : datos.plantas;
 
-    return datos;
+if (!Array.isArray(plantas)) {
+  throw new Error(
+    'La API devolvió un formato de plantas inesperado'
+  );
+}
+return plantas.map(normalizarPlanta);
   } catch (error) {
     console.error(
       'Error al obtener plantas:',
@@ -244,9 +245,6 @@ export async function obtenerPlantas(
 |--------------------------------------------------------------------------
 | OBTENER UNA PLANTA POR ID
 |--------------------------------------------------------------------------
-|
-| Este endpoint debe devolver TODOS los campos de la tabla plantas.
-|
 */
 
 export async function obtenerPlantaPorId(
@@ -277,13 +275,7 @@ export async function obtenerPlantaPorId(
 
     /*
     |--------------------------------------------------------------------------
-    | FORMATO:
-    |
-    | {
-    |   id_planta: 1,
-    |   nombre_comun: "...",
-    |   ...
-    | }
+    | RESPUESTA DIRECTA
     |--------------------------------------------------------------------------
     */
 
@@ -292,17 +284,11 @@ export async function obtenerPlantaPorId(
       datos !== null &&
       'id_planta' in datos
     ) {
-      return datos as PlantaApi;
-    }
+return normalizarPlanta(datos as PlantaApi);    }
 
     /*
     |--------------------------------------------------------------------------
-    | FORMATO:
-    |
-    | {
-    |   ok: true,
-    |   planta: {...}
-    | }
+    | RESPUESTA { planta: {...} }
     |--------------------------------------------------------------------------
     */
 
@@ -310,7 +296,7 @@ export async function obtenerPlantaPorId(
       datos as RespuestaPlanta;
 
     if (resultado.planta) {
-      return resultado.planta;
+      return normalizarPlanta(resultado.planta);
     }
 
     throw new Error(
@@ -337,37 +323,86 @@ export async function obtenerPlantaPorId(
 |--------------------------------------------------------------------------
 | OBTENER FAVORITOS
 |--------------------------------------------------------------------------
+|
+| IMPORTANTE:
+|
+| El backend devuelve directamente:
+|
+| [
+|   {...},
+|   {...}
+| ]
+|
+| NO devuelve:
+|
+| {
+|   favoritos: [...]
+| }
+|
+|--------------------------------------------------------------------------
 */
 
 export async function obtenerFavoritos():
 Promise<PlantaApi[]> {
-  const token =
-    await obtenerToken();
+  try {
+    const token =
+      await obtenerToken();
 
-  const respuesta =
-    await fetch(
-      `${API_URL}/api/favoritos`,
-      {
-        headers: {
-          Authorization:
-            `Bearer ${token}`,
-        },
-      }
+    const respuesta =
+      await fetch(
+        `${API_URL}/api/favoritos`,
+        {
+          method: 'GET',
+
+          headers: {
+            Authorization:
+              `Bearer ${token}`,
+          },
+        }
+      );
+
+    const datos =
+      await leerJson<
+        PlantaApi[] | RespuestaGeneral
+      >(respuesta);
+
+    if (!respuesta.ok) {
+      const error =
+        datos as RespuestaGeneral;
+
+      throw new Error(
+        error.mensaje ||
+          'No fue posible obtener los favoritos'
+      );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | EL BACKEND DEVUELVE UN ARRAY DIRECTAMENTE
+    |--------------------------------------------------------------------------
+    */
+
+    if (!Array.isArray(datos)) {
+      throw new Error(
+        'La API devolvió un formato de favoritos inesperado'
+      );
+    }
+
+    return datos.map(normalizarPlanta);
+  } catch (error) {
+    console.error(
+      'Error al obtener favoritos:',
+      error
     );
 
-  const datos =
-    await leerJson<RespuestaFavoritos>(
-      respuesta
-    );
+    if (error instanceof Error) {
+      throw error;
+    }
 
-  if (!respuesta.ok) {
     throw new Error(
-      datos.mensaje ||
-        'No fue posible obtener los favoritos'
+      'No fue posible conectar con la API'
     );
   }
-
-  return datos.favoritos || [];
 }
 
 /*
@@ -379,38 +414,53 @@ Promise<PlantaApi[]> {
 export async function agregarFavorito(
   idPlanta: number
 ): Promise<void> {
-  const token =
-    await obtenerToken();
+  try {
+    const token =
+      await obtenerToken();
 
-  const respuesta =
-    await fetch(
-      `${API_URL}/api/favoritos`,
-      {
-        method: 'POST',
+    const respuesta =
+      await fetch(
+        `${API_URL}/api/favoritos`,
+        {
+          method: 'POST',
 
-        headers: {
-          'Content-Type':
-            'application/json',
+          headers: {
+            'Content-Type':
+              'application/json',
 
-          Authorization:
-            `Bearer ${token}`,
-        },
+            Authorization:
+              `Bearer ${token}`,
+          },
 
-        body: JSON.stringify({
-          id_planta: idPlanta,
-        }),
-      }
+          body: JSON.stringify({
+            id_planta: idPlanta,
+          }),
+        }
+      );
+
+    const datos =
+      await leerJson<RespuestaGeneral>(
+        respuesta
+      );
+
+    if (!respuesta.ok) {
+      throw new Error(
+        datos.mensaje ||
+          'No fue posible guardar el favorito'
+      );
+    }
+  } catch (error) {
+    console.error(
+      'Error al agregar favorito:',
+      error
     );
 
-  const datos =
-    await leerJson<RespuestaFavoritos>(
-      respuesta
-    );
+    if (error instanceof Error) {
+      throw error;
+    }
 
-  if (!respuesta.ok) {
     throw new Error(
-      datos.mensaje ||
-        'No fue posible guardar el favorito'
+      'No fue posible guardar el favorito'
     );
   }
 }
@@ -424,31 +474,46 @@ export async function agregarFavorito(
 export async function quitarFavorito(
   idPlanta: number
 ): Promise<void> {
-  const token =
-    await obtenerToken();
+  try {
+    const token =
+      await obtenerToken();
 
-  const respuesta =
-    await fetch(
-      `${API_URL}/api/favoritos/${idPlanta}`,
-      {
-        method: 'DELETE',
+    const respuesta =
+      await fetch(
+        `${API_URL}/api/favoritos/${idPlanta}`,
+        {
+          method: 'DELETE',
 
-        headers: {
-          Authorization:
-            `Bearer ${token}`,
-        },
-      }
+          headers: {
+            Authorization:
+              `Bearer ${token}`,
+          },
+        }
+      );
+
+    const datos =
+      await leerJson<RespuestaGeneral>(
+        respuesta
+      );
+
+    if (!respuesta.ok) {
+      throw new Error(
+        datos.mensaje ||
+          'No fue posible quitar el favorito'
+      );
+    }
+  } catch (error) {
+    console.error(
+      'Error al quitar favorito:',
+      error
     );
 
-  const datos =
-    await leerJson<RespuestaFavoritos>(
-      respuesta
-    );
+    if (error instanceof Error) {
+      throw error;
+    }
 
-  if (!respuesta.ok) {
     throw new Error(
-      datos.mensaje ||
-        'No fue posible quitar el favorito'
+      'No fue posible quitar el favorito'
     );
   }
 }
