@@ -1,39 +1,471 @@
-import { scanHistory } from "@/store/historyStore";
-import { Ionicons } from "@expo/vector-icons";
-import { CameraView, useCameraPermissions } from "expo-camera";
-import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { File } from 'expo-file-system';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
+import { useIsFocused } from 'expo-router/react-navigation';
+import { fetch } from 'expo/fetch';
+import { useEffect, useRef, useState } from 'react';
+
 import {
   ActivityIndicator,
+  Alert,
+  AppState,
   Image,
+  Linking,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-} from "react-native";
+} from 'react-native';
 
-type ScanResult = {
+import { scanHistory } from '@/store/historyStore';
+
+// Cambia a false después de comprobar que la fotografía se ve bien.
+const PRUEBA_CAMARA = false;
+
+const LIMITE_ESCANEOS_DIARIOS = 3;
+const STORAGE_KEY = 'yolia.daily_scans';
+
+type ScanData = {
+  fecha: string;
+  usados: number;
+};
+
+type PlantResult = {
   plantId: string;
   name: string;
   confidence: string;
   description: string;
 };
 
+type IdentifyResponse = {
+  ok?: boolean;
+  identificada?: boolean;
+  planta?: string;
+  confianza?: number;
+  mensaje?: string;
+};
+
+function obtenerFechaActual() {
+  const ahora = new Date();
+
+  const year = ahora.getFullYear();
+  const month = String(ahora.getMonth() + 1).padStart(2, '0');
+  const day = String(ahora.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+}
+
+async function leerContador(): Promise<ScanData> {
+  const fecha = obtenerFechaActual();
+  const guardado = await AsyncStorage.getItem(STORAGE_KEY);
+
+  if (guardado) {
+    try {
+      const data = JSON.parse(guardado) as ScanData;
+      const usados = Number(data.usados);
+
+      if (data.fecha === fecha && Number.isFinite(usados)) {
+        return {
+          fecha,
+          usados: Math.max(
+            0,
+            Math.min(Math.floor(usados), LIMITE_ESCANEOS_DIARIOS)
+          ),
+        };
+      }
+    } catch {
+      // Se reemplaza un contador inválido.
+    }
+  }
+
+  const inicial: ScanData = { fecha, usados: 0 };
+
+  await AsyncStorage.setItem(
+    STORAGE_KEY,
+    JSON.stringify(inicial)
+  );
+
+  return inicial;
+}
+
 export default function ScanScreen() {
-  const [permission, requestPermission] = useCameraPermissions();
+  const router = useRouter();
+  const isFocused = useIsFocused();
 
-  const cameraRef = useRef<CameraView>(null);
+  const [permission, requestPermission, getPermission] =
+    useCameraPermissions();
 
+  const cameraRef = useRef<CameraView | null>(null);
+  const ocupadoRef = useRef(false);
+  const mountedRef = useRef(true);
+  const requestRef = useRef<AbortController | null>(null);
+
+  const [appActiva, setAppActiva] = useState(
+    AppState.currentState === 'active'
+  );
+
+  const [cameraReady, setCameraReady] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [cameraKey, setCameraKey] = useState(0);
   const [photo, setPhoto] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<ScanResult | null>(null);
+  const [capturando, setCapturando] = useState(false);
+  const [result, setResult] = useState<PlantResult | null>(null);
+  const [escaneosUsados, setEscaneosUsados] = useState(0);
+  const [cargandoLimite, setCargandoLimite] = useState(true);
+  const [errorLimite, setErrorLimite] = useState(false);
 
-  const router = useRouter();
+  const escaneosRestantes = Math.max(
+    LIMITE_ESCANEOS_DIARIOS - escaneosUsados,
+    0
+  );
 
-  // 1. PANTALLA DE PERMISOS
+  const camaraVisible =
+    isFocused &&
+    appActiva &&
+    !photo &&
+    permission?.granted;
+
+  useEffect(() => {
+    mountedRef.current = true;
+
+    return () => {
+      mountedRef.current = false;
+      requestRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener(
+      'change',
+      (estado) => {
+        setAppActiva(estado === 'active');
+        setCameraReady(false);
+
+        if (estado === 'active') {
+          void getPermission().catch((error) => {
+            console.warn('No se pudo revisar el permiso:', error);
+          });
+        }
+      }
+    );
+
+    return () => subscription.remove();
+  }, [getPermission]);
+
+  useEffect(() => {
+    if (!isFocused || !appActiva) {
+      setCameraReady(false);
+    }
+  }, [isFocused, appActiva]);
+
+  useEffect(() => {
+    if (!isFocused || !appActiva) {
+      return;
+    }
+
+    let vigente = true;
+
+    async function cargar() {
+      setCargandoLimite(true);
+      setErrorLimite(false);
+
+      try {
+        const data = await leerContador();
+
+        if (vigente) {
+          setEscaneosUsados(data.usados);
+        }
+      } catch (error) {
+        console.error('Error cargando contador:', error);
+
+        if (vigente) {
+          setErrorLimite(true);
+        }
+      } finally {
+        if (vigente) {
+          setCargandoLimite(false);
+        }
+      }
+    }
+
+    void cargar();
+
+    return () => {
+      vigente = false;
+    };
+  }, [isFocused, appActiva]);
+
+  function mostrarLimite() {
+    Alert.alert(
+      'Límite diario alcanzado',
+      'Has utilizado tus 3 escaneos gratuitos de hoy. Se renovarán mañana.',
+      [{ text: 'Entendido' }]
+    );
+  }
+
+  function reiniciarCamara() {
+    setCameraReady(false);
+    setCameraError(null);
+    setCameraKey((actual) => actual + 1);
+  }
+
+  function reintentar() {
+    if (ocupadoRef.current) {
+      return;
+    }
+
+    setCameraReady(false);
+    setCameraError(null);
+    setResult(null);
+    setPhoto(null);
+    setCameraKey((actual) => actual + 1);
+  }
+
+  async function solicitarPermiso() {
+    try {
+      if (permission?.canAskAgain === false) {
+        await Linking.openSettings();
+      } else {
+        await requestPermission();
+      }
+    } catch {
+      Alert.alert(
+        'Permiso de cámara',
+        'Revisa el permiso de cámara en los ajustes de Expo Go.'
+      );
+    }
+  }
+
+  async function analyzePlant(imageUri: string) {
+    setLoading(true);
+    setResult(null);
+
+    const controller = new AbortController();
+    requestRef.current = controller;
+
+    const timeout = setTimeout(
+      () => controller.abort(),
+      60000
+    );
+
+    try {
+      const apiUrl = process.env.EXPO_PUBLIC_API_URL
+        ?.trim()
+        .replace(/\/+$/, '');
+
+      if (!apiUrl) {
+        throw new Error(
+          'Configura EXPO_PUBLIC_API_URL en el .env de la app móvil.'
+        );
+      }
+
+      const archivo = new File(imageUri);
+
+      if (!archivo.exists) {
+        throw new Error(
+          'No se encontró la fotografía. Intenta tomar otra.'
+        );
+      }
+
+      const formData = new FormData();
+      formData.append('imagen', archivo, 'planta.jpg');
+
+      const response = await fetch(
+        `${apiUrl}/api/ia/identificar`,
+        {
+          method: 'POST',
+          body: formData,
+          signal: controller.signal,
+        }
+      );
+
+      const texto = await response.text();
+      let data: IdentifyResponse;
+
+      try {
+        data = JSON.parse(texto);
+      } catch {
+        throw new Error(
+          `El servidor devolvió una respuesta no válida (HTTP ${response.status}).`
+        );
+      }
+
+      if (!response.ok || !data?.ok) {
+        throw new Error(
+          data?.mensaje || 'No se pudo analizar la imagen.'
+        );
+      }
+
+      if (!mountedRef.current) {
+        return;
+      }
+
+      if (!data.identificada || !data.planta) {
+        Alert.alert(
+          'Sin identificación',
+          'No se reconoció una planta. Puedes tomar otra fotografía.'
+        );
+        return;
+      }
+
+      const nombre = String(data.planta).replace(/_/g, ' ');
+      const confianza = Number(data.confianza);
+
+      const plantData: PlantResult = {
+        plantId: '',
+        name: nombre.charAt(0).toUpperCase() + nombre.slice(1),
+        confidence: Number.isFinite(confianza)
+          ? `${confianza.toFixed(2)}%`
+          : 'Sin dato',
+        description:
+          'Identificación preliminar mediante inteligencia artificial. No utilices esta predicción como única referencia para consumir o aplicar una planta.',
+      };
+
+      setResult(plantData);
+
+      scanHistory.unshift({
+        id: Date.now().toString(),
+        ...plantData,
+        image: imageUri,
+        date: new Date().toLocaleDateString(),
+      });
+    } catch (error) {
+      console.error('Error al analizar planta:', error);
+
+      if (!mountedRef.current) {
+        return;
+      }
+
+      const mensaje =
+        controller.signal.aborted
+          ? 'El análisis se interrumpió o el servidor tardó demasiado en responder.'
+          : error instanceof Error
+            ? error.message
+            : 'No se pudo conectar con el servidor de Yolia.';
+
+      Alert.alert('Error al analizar', mensaje);
+    } finally {
+      clearTimeout(timeout);
+
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+      }
+
+      if (mountedRef.current) {
+        setLoading(false);
+      }
+    }
+  }
+
+  async function takePhoto() {
+    if (
+      ocupadoRef.current ||
+      !cameraReady ||
+      !camaraVisible ||
+      !cameraRef.current
+    ) {
+      return;
+    }
+
+    if (!PRUEBA_CAMARA && (cargandoLimite || errorLimite)) {
+      return;
+    }
+
+    ocupadoRef.current = true;
+    setCapturando(true);
+
+    try {
+      let contador: ScanData | null = null;
+
+      if (!PRUEBA_CAMARA) {
+        contador = await leerContador();
+        setEscaneosUsados(contador.usados);
+
+        if (contador.usados >= LIMITE_ESCANEOS_DIARIOS) {
+          mostrarLimite();
+          return;
+        }
+      }
+
+      const camera = cameraRef.current;
+
+      if (!camera) {
+        return;
+      }
+
+      const foto = await camera.takePictureAsync({
+        quality: 0.8,
+      });
+
+      if (!foto?.uri || !mountedRef.current) {
+        return;
+      }
+
+      setCameraReady(false);
+      setResult(null);
+      setPhoto(foto.uri);
+
+      // En modo prueba solo mostramos la fotografía.
+      if (PRUEBA_CAMARA) {
+        return;
+      }
+
+      if (!contador) {
+        return;
+      }
+
+      // Cada fotografía enviada consume un intento,
+      // igual que en la versión original.
+      const nuevosDatos: ScanData = {
+        fecha: contador.fecha,
+        usados: contador.usados + 1,
+      };
+
+      await AsyncStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(nuevosDatos)
+      );
+
+      if (!mountedRef.current) {
+        return;
+      }
+
+      setEscaneosUsados(nuevosDatos.usados);
+
+      await analyzePlant(foto.uri);
+    } catch (error) {
+      console.error('Error capturando fotografía:', error);
+
+      if (mountedRef.current) {
+        Alert.alert(
+          'No se pudo completar la captura',
+          error instanceof Error
+            ? error.message
+            : 'Sal del escáner y vuelve a intentarlo.'
+        );
+      }
+    } finally {
+      ocupadoRef.current = false;
+
+      if (mountedRef.current) {
+        setCapturando(false);
+      }
+    }
+  }
+
   if (!permission) {
-    return <View style={styles.permissionLoading} />;
+    return (
+      <View style={styles.permissionContainer}>
+        <ActivityIndicator size="large" color="#166534" />
+        <Text style={styles.permissionText}>
+          Comprobando permiso de cámara…
+        </Text>
+      </View>
+    );
   }
 
   if (!permission.granted) {
@@ -43,208 +475,321 @@ export default function ScanScreen() {
           <Ionicons name="camera" size={48} color="#166534" />
         </View>
 
-        <Text style={styles.permissionTitle}>Permiso de cámara</Text>
+        <Text style={styles.permissionTitle}>
+          Permiso de cámara
+        </Text>
 
-        <Text style={styles.permissionDescription}>
-          Yolia necesita acceso a tu cámara para analizar e identificar plantas
-          medicinales.
+        <Text style={styles.permissionText}>
+          Yolia necesita acceso a tu cámara para analizar
+          e identificar plantas medicinales.
         </Text>
 
         <TouchableOpacity
-          onPress={requestPermission}
+          onPress={() => void solicitarPermiso()}
           style={styles.permissionButton}
-          activeOpacity={0.8}
         >
-          <Text style={styles.permissionButtonText}>Permitir acceso</Text>
+          <Text style={styles.permissionButtonText}>
+            {permission.canAskAgain
+              ? 'Permitir acceso'
+              : 'Abrir ajustes'}
+          </Text>
         </TouchableOpacity>
       </View>
     );
   }
 
-  // 2. CAPTURAR FOTOGRAFÍA
-  async function takePhoto() {
-    if (!cameraRef.current || loading) return;
-
-    try {
-      setLoading(true);
-
-      const resultPhoto = await cameraRef.current.takePictureAsync();
-
-      if (!resultPhoto?.uri) {
-        setLoading(false);
-        return;
-      }
-
-      setPhoto(resultPhoto.uri);
-
-      analyzePlant(resultPhoto.uri);
-    } catch (error) {
-      console.error("Error al capturar fotografía:", error);
-      setLoading(false);
-    }
-  }
-
-  // 3. ANALIZAR PLANTA (SIMULACIÓN)
-  function analyzePlant(imageUri: string) {
-    setLoading(true);
-    setResult(null);
-
-    setTimeout(() => {
-      const plantData: ScanResult = {
-        plantId: "1",
-        name: "Manzanilla",
-        confidence: "98%",
-        description:
-          "Excelente infusión para aliviar la ansiedad, reducir el estrés y calmar dolores estomacales de forma natural.",
-      };
-
-      setResult(plantData);
-
-      // GUARDAR RESULTADO EN HISTORIAL
-      scanHistory.unshift({
-        id: Date.now().toString(),
-        ...plantData,
-        image: imageUri,
-        date: new Date().toLocaleDateString(),
-      });
-
-      setLoading(false);
-    }, 2500);
-  }
-
-  // 4. REINICIAR ESCÁNER
-  function resetScanner() {
-    setPhoto(null);
-    setResult(null);
-    setLoading(false);
-  }
-
-  // 5. IR A DETALLES
-  function viewDetails() {
-    if (!result) return;
-
-    router.push({
-      pathname: "/plant/[id]",
-      params: {
-        id: result.plantId,
-      },
-    });
-  }
-
-  // 6. PANTALLA PRINCIPAL
   return (
     <View style={styles.container}>
-      {/* CÁMARA O FOTOGRAFÍA */}
-      {!photo ? (
-        <CameraView
-          ref={cameraRef}
-          style={StyleSheet.absoluteFill}
-          facing="back"
-        />
-      ) : (
+      {photo ? (
         <Image
           source={{ uri: photo }}
           style={StyleSheet.absoluteFill}
           resizeMode="cover"
+          onError={(event) => {
+            Alert.alert(
+              'No se pudo mostrar la foto',
+              event.nativeEvent.error
+            );
+          }}
         />
-      )}
+      ) : camaraVisible ? (
+        <CameraView
+          key={cameraKey}
+          ref={cameraRef}
+          style={StyleSheet.absoluteFill}
+          facing="back"
+          mode="picture"
+          onCameraReady={() => {
+            setCameraError(null);
+            setCameraReady(true);
+          }}
+          onMountError={(error) => {
+            setCameraReady(false);
+            setCameraError(error.message);
+            console.error('Error iniciando cámara:', error.message);
+          }}
+        />
+      ) : null}
 
-      {/* DEGRADADO SUPERIOR */}
       <LinearGradient
-        colors={["rgba(0,0,0,0.6)", "transparent"]}
+        pointerEvents="none"
+        colors={['rgba(0,0,0,0.75)', 'transparent']}
         style={styles.topGradient}
       />
 
-      {/* BOTÓN REGRESAR */}
       <TouchableOpacity
         onPress={() => router.back()}
-        style={styles.backButton}
-        activeOpacity={0.8}
+        style={styles.closeButton}
+        accessibilityLabel="Cerrar escáner"
       >
         <Ionicons name="close" size={24} color="#FFFFFF" />
       </TouchableOpacity>
 
-      {/* MARCO DE ESCANEO */}
       {!photo && (
-        <View style={styles.scanArea}>
-          <View style={styles.scanFrame}>
-            <View style={styles.cornerRow}>
-              <View style={styles.topLeftCorner} />
-              <View style={styles.topRightCorner} />
-            </View>
-
-            <View style={styles.cornerRow}>
-              <View style={styles.bottomLeftCorner} />
-              <View style={styles.bottomRightCorner} />
-            </View>
-          </View>
-
-          <Text style={styles.scanInstruction}>
-            Apunta a la planta medicinal
+        <View style={styles.counterContainer}>
+          <Ionicons
+            name="scan-outline"
+            size={17}
+            color="#FFFFFF"
+          />
+          <Text style={styles.counterText}>
+            {PRUEBA_CAMARA
+              ? 'Prueba de cámara'
+              : cargandoLimite
+                ? 'Cargando…'
+                : errorLimite
+                  ? 'Contador no disponible'
+                  : `${escaneosRestantes} de 3 disponibles hoy`}
           </Text>
         </View>
       )}
 
-      {/* CONTROLES INFERIORES */}
-      <View style={styles.bottomContainer}>
-        {/* BOTÓN CAPTURAR */}
-        {!photo && (
-          <View style={styles.captureContainer}>
-            <TouchableOpacity
-              onPress={takePhoto}
-              disabled={loading}
-              style={styles.captureButton}
-              activeOpacity={0.8}
+      {!photo && (
+        <View
+          style={styles.scannerContainer}
+          pointerEvents="box-none"
+        >
+          {cameraError ? (
+            <View style={styles.cameraErrorCard}>
+              <Ionicons
+                name="camera-outline"
+                size={42}
+                color="#FFFFFF"
+              />
+
+              <Text style={styles.scannerText}>
+                No se pudo iniciar la cámara
+              </Text>
+
+              <Text style={styles.cameraErrorText}>
+                {cameraError}
+              </Text>
+
+              <TouchableOpacity
+                onPress={reiniciarCamara}
+                style={styles.permissionButton}
+              >
+                <Text style={styles.permissionButtonText}>
+                  Reintentar cámara
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View
+              pointerEvents="none"
+              style={styles.frameContent}
             >
-              <View style={styles.captureInner} />
+              <View style={styles.scannerFrame}>
+                <View style={styles.cornerRow}>
+                  <View style={[styles.corner, styles.topLeft]} />
+                  <View style={[styles.corner, styles.topRight]} />
+                </View>
+
+                <View style={styles.cornerRow}>
+                  <View style={[styles.corner, styles.bottomLeft]} />
+                  <View style={[styles.corner, styles.bottomRight]} />
+                </View>
+              </View>
+
+              {!cameraReady && (
+                <ActivityIndicator
+                  color="#FFFFFF"
+                  size="large"
+                  style={{ marginTop: 24 }}
+                />
+              )}
+
+              <Text style={styles.scannerText}>
+                {cameraReady
+                  ? 'Apunta hacia la planta'
+                  : 'Iniciando cámara…'}
+              </Text>
+
+              {!PRUEBA_CAMARA &&
+                !cargandoLimite &&
+                escaneosRestantes === 0 && (
+                  <View style={styles.limitBadge}>
+                    <Ionicons
+                      name="time-outline"
+                      size={18}
+                      color="#FFFFFF"
+                    />
+                    <Text style={styles.limitBadgeText}>
+                      Tus escaneos se renovarán mañana
+                    </Text>
+                  </View>
+                )}
+            </View>
+          )}
+        </View>
+      )}
+
+      <View style={styles.bottomContainer}>
+        {!photo && (
+          <View style={styles.frameContent}>
+            <TouchableOpacity
+              onPress={
+                !PRUEBA_CAMARA && escaneosRestantes === 0
+                  ? mostrarLimite
+                  : () => void takePhoto()
+              }
+              disabled={
+                !cameraReady ||
+                capturando ||
+                loading ||
+                (!PRUEBA_CAMARA &&
+                  (cargandoLimite || errorLimite))
+              }
+              accessibilityLabel="Tomar fotografía"
+              style={[
+                styles.captureButton,
+                (!cameraReady || capturando) &&
+                  styles.captureButtonDisabled,
+              ]}
+            >
+              {capturando ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <View style={styles.captureInner} />
+              )}
             </TouchableOpacity>
+
+            <Text style={styles.bottomCounter}>
+              {PRUEBA_CAMARA
+                ? 'La prueba no consume escaneos'
+                : errorLimite
+                  ? 'Sal y vuelve a entrar para cargar el contador'
+                  : escaneosRestantes === 0
+                    ? 'Límite diario alcanzado'
+                    : `${escaneosRestantes} escaneos disponibles`}
+            </Text>
           </View>
         )}
 
-        {/* ANALIZANDO */}
         {loading && (
           <View style={styles.loadingCard}>
             <ActivityIndicator size="large" color="#166534" />
-
-            <Text style={styles.loadingTitle}>Analizando especie...</Text>
-
-            <Text style={styles.loadingDescription}>
+            <Text style={styles.loadingTitle}>
+              Analizando imagen…
+            </Text>
+            <Text style={styles.loadingText}>
               Yolia está procesando la imagen
             </Text>
           </View>
         )}
 
-        {/* RESULTADO */}
+        {photo && !loading && !result && (
+          <View style={styles.loadingCard}>
+            <Text style={styles.loadingTitle}>
+              {PRUEBA_CAMARA
+                ? 'Fotografía de prueba'
+                : 'Fotografía capturada'}
+            </Text>
+
+            <Text style={styles.previewText}>
+              {PRUEBA_CAMARA
+                ? 'Revisa si la fotografía muestra la planta o si también está negra.'
+                : 'Puedes tomar otra fotografía para volver a intentarlo.'}
+            </Text>
+
+            <TouchableOpacity
+              onPress={reintentar}
+              disabled={capturando}
+              style={styles.permissionButton}
+            >
+              <Text style={styles.permissionButtonText}>
+                Tomar otra foto
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         {result && !loading && (
           <View style={styles.resultCard}>
             <View style={styles.resultHeader}>
               <View style={styles.matchBadge}>
-                <Text style={styles.matchText}>RESULTADO DE DEMOSTRACIÓN</Text>
+                <Text style={styles.matchText}>
+                  RESULTADO DE IA
+                </Text>
               </View>
 
-              <Text style={styles.confidence}>{result.confidence}</Text>
+              <Text style={styles.confidence}>
+                {result.confidence}
+              </Text>
             </View>
 
-            <Text style={styles.plantName}>{result.name}</Text>
+            <Text style={styles.plantName}>
+              {result.name}
+            </Text>
 
-            <Text style={styles.plantDescription}>{result.description}</Text>
+            <Text style={styles.description}>
+              {result.description}
+            </Text>
 
-            <View style={styles.actionRow}>
+            <View style={styles.remainingBox}>
+              <Ionicons
+                name="scan-outline"
+                size={18}
+                color="#166534"
+              />
+              <Text style={styles.remainingText}>
+                {escaneosRestantes > 0
+                  ? `Escaneos restantes hoy: ${escaneosRestantes}`
+                  : 'Has utilizado tus 3 escaneos de hoy'}
+              </Text>
+            </View>
+
+            <View style={styles.actions}>
               <TouchableOpacity
-                onPress={resetScanner}
+                onPress={
+                  escaneosRestantes === 0
+                    ? mostrarLimite
+                    : reintentar
+                }
                 style={styles.retryButton}
-                activeOpacity={0.8}
               >
-                <Text style={styles.retryText}>Reintentar</Text>
+                <Text style={styles.retryText}>
+                  {escaneosRestantes === 0
+                    ? 'Límite alcanzado'
+                    : 'Escanear otra'}
+                </Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
-                onPress={viewDetails}
-                style={styles.detailsButton}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.detailsText}>Ver más detalles</Text>
-              </TouchableOpacity>
+              {!!result.plantId && (
+                <TouchableOpacity
+                  onPress={() =>
+                    router.push({
+                      pathname: '/plant/[id]',
+                      params: { id: result.plantId },
+                    })
+                  }
+                  style={styles.detailsButton}
+                >
+                  <Text style={styles.detailsText}>
+                    Ver detalles
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
         )}
@@ -256,292 +801,311 @@ export default function ScanScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#000000",
+    backgroundColor: '#000000',
   },
-
-  permissionLoading: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-
   permissionContainer: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: '#FFFFFF',
     padding: 24,
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-
   permissionIcon: {
     width: 100,
     height: 100,
-    backgroundColor: "#DCFCE7",
+    backgroundColor: '#DCFCE7',
     borderRadius: 50,
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
     marginBottom: 24,
   },
-
   permissionTitle: {
-    color: "#111827",
+    color: '#111827',
     fontSize: 26,
-    fontWeight: "900",
+    fontWeight: '900',
     marginBottom: 12,
-    textAlign: "center",
+    textAlign: 'center',
   },
-
-  permissionDescription: {
-    color: "#6B7280",
-    textAlign: "center",
+  permissionText: {
+    color: '#6B7280',
+    textAlign: 'center',
     lineHeight: 24,
     fontSize: 16,
     paddingHorizontal: 20,
+    marginTop: 12,
   },
-
   permissionButton: {
-    marginTop: 40,
-    backgroundColor: "#166534",
-    paddingHorizontal: 32,
-    paddingVertical: 18,
+    marginTop: 24,
+    backgroundColor: '#166534',
+    paddingHorizontal: 28,
+    paddingVertical: 16,
     borderRadius: 100,
-    shadowColor: "#166534",
-    shadowOpacity: 0.3,
-    shadowRadius: 15,
-    shadowOffset: {
-      width: 0,
-      height: 6,
-    },
-    elevation: 8,
+    alignItems: 'center',
   },
-
   permissionButtonText: {
-    color: "#FFFFFF",
-    fontWeight: "bold",
+    color: '#FFFFFF',
+    fontWeight: 'bold',
     fontSize: 16,
   },
-
   topGradient: {
-    position: "absolute",
+    position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    height: 140,
+    height: 160,
   },
-
-  backButton: {
-    position: "absolute",
+  closeButton: {
+    position: 'absolute',
     top: 50,
     left: 20,
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "rgba(255,255,255,0.3)",
-    justifyContent: "center",
-    alignItems: "center",
+    backgroundColor: 'rgba(255,255,255,0.3)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-
-  scanArea: {
+  counterContainer: {
+    position: 'absolute',
+    top: 54,
+    right: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 100,
+  },
+  counterText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  scannerContainer: {
     flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-
-  scanFrame: {
+  frameContent: {
+    alignItems: 'center',
+  },
+  scannerFrame: {
     width: 260,
     height: 260,
-    justifyContent: "space-between",
+    justifyContent: 'space-between',
   },
-
   cornerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
   },
-
-  topLeftCorner: {
+  corner: {
     width: 40,
     height: 40,
-    borderColor: "#FFFFFF",
+    borderColor: '#FFFFFF',
+  },
+  topLeft: {
     borderTopWidth: 4,
     borderLeftWidth: 4,
     borderTopLeftRadius: 24,
   },
-
-  topRightCorner: {
-    width: 40,
-    height: 40,
-    borderColor: "#FFFFFF",
+  topRight: {
     borderTopWidth: 4,
     borderRightWidth: 4,
     borderTopRightRadius: 24,
   },
-
-  bottomLeftCorner: {
-    width: 40,
-    height: 40,
-    borderColor: "#FFFFFF",
+  bottomLeft: {
     borderBottomWidth: 4,
     borderLeftWidth: 4,
     borderBottomLeftRadius: 24,
   },
-
-  bottomRightCorner: {
-    width: 40,
-    height: 40,
-    borderColor: "#FFFFFF",
+  bottomRight: {
     borderBottomWidth: 4,
     borderRightWidth: 4,
     borderBottomRightRadius: 24,
   },
-
-  scanInstruction: {
-    color: "#FFFFFF",
+  scannerText: {
+    color: '#FFFFFF',
     marginTop: 24,
     fontSize: 16,
-    fontWeight: "600",
-    textShadowColor: "rgba(0,0,0,0.5)",
-    textShadowOffset: {
-      width: 0,
-      height: 1,
-    },
+    fontWeight: '600',
+    textAlign: 'center',
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 4,
   },
-
+  cameraErrorCard: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.8)',
+    borderRadius: 24,
+    padding: 24,
+    marginHorizontal: 24,
+  },
+  cameraErrorText: {
+    color: '#FFFFFF',
+    textAlign: 'center',
+    lineHeight: 22,
+    marginTop: 12,
+  },
+  limitBadge: {
+    marginTop: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 100,
+  },
+  limitBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '600',
+  },
   bottomContainer: {
-    position: "absolute",
+    position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
     padding: 24,
     paddingBottom: 50,
   },
-
-  captureContainer: {
-    alignItems: "center",
-  },
-
   captureButton: {
     width: 80,
     height: 80,
     borderRadius: 40,
     borderWidth: 4,
-    borderColor: "#FFFFFF",
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "transparent",
+    borderColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'transparent',
   },
-
+  captureButtonDisabled: {
+    opacity: 0.55,
+  },
   captureInner: {
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: '#FFFFFF',
   },
-
+  bottomCounter: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+    marginTop: 12,
+    textAlign: 'center',
+    textShadowColor: 'rgba(0,0,0,0.8)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
   loadingCard: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: '#FFFFFF',
     borderRadius: 24,
     padding: 24,
-    alignItems: "center",
-    shadowColor: "#000000",
-    shadowOpacity: 0.15,
-    shadowRadius: 20,
+    alignItems: 'center',
     elevation: 10,
   },
-
   loadingTitle: {
-    marginTop: 16,
+    marginTop: 8,
     fontSize: 18,
-    fontWeight: "bold",
-    color: "#111827",
+    fontWeight: 'bold',
+    color: '#111827',
   },
-
-  loadingDescription: {
-    color: "#6B7280",
+  loadingText: {
+    color: '#6B7280',
     marginTop: 4,
   },
-
+  previewText: {
+    color: '#6B7280',
+    marginTop: 10,
+    lineHeight: 22,
+    textAlign: 'center',
+  },
   resultCard: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: '#FFFFFF',
     borderRadius: 32,
     padding: 28,
-    shadowColor: "#000000",
-    shadowOpacity: 0.2,
-    shadowRadius: 24,
     elevation: 15,
   },
-
   resultHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 16,
   },
-
   matchBadge: {
-    backgroundColor: "#DCFCE7",
+    backgroundColor: '#DCFCE7',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
   },
-
   matchText: {
-    color: "#166534",
-    fontWeight: "bold",
+    color: '#166534',
+    fontWeight: 'bold',
     fontSize: 12,
     letterSpacing: 0.5,
   },
-
   confidence: {
-    color: "#10B981",
-    fontWeight: "bold",
+    color: '#10B981',
+    fontWeight: 'bold',
     fontSize: 14,
   },
-
   plantName: {
-    color: "#111827",
+    color: '#111827',
     fontSize: 36,
-    fontWeight: "900",
+    fontWeight: '900',
     letterSpacing: -1,
   },
-
-  plantDescription: {
-    color: "#4B5563",
+  description: {
+    color: '#4B5563',
     lineHeight: 24,
     fontSize: 16,
     marginTop: 12,
-    marginBottom: 24,
+    marginBottom: 18,
   },
-
-  actionRow: {
-    flexDirection: "row",
+  remainingBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#F0FDF4',
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 12,
+    marginBottom: 20,
+  },
+  remainingText: {
+    color: '#166534',
+    fontWeight: '700',
+    fontSize: 13,
+    flex: 1,
+  },
+  actions: {
+    flexDirection: 'row',
     gap: 12,
   },
-
   retryButton: {
     flex: 1,
-    backgroundColor: "#F3F4F6",
+    backgroundColor: '#F3F4F6',
     paddingVertical: 16,
     borderRadius: 16,
-    alignItems: "center",
+    alignItems: 'center',
   },
-
   retryText: {
-    color: "#4B5563",
-    fontWeight: "bold",
-    fontSize: 16,
+    color: '#4B5563',
+    fontWeight: 'bold',
+    fontSize: 15,
   },
-
   detailsButton: {
     flex: 1,
-    backgroundColor: "#111827",
+    backgroundColor: '#111827',
     paddingVertical: 16,
     borderRadius: 16,
-    alignItems: "center",
+    alignItems: 'center',
   },
-
   detailsText: {
-    color: "#FFFFFF",
-    fontWeight: "bold",
-    fontSize: 16,
+    color: '#FFFFFF',
+    fontWeight: 'bold',
+    fontSize: 15,
   },
 });

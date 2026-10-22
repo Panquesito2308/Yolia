@@ -1,4 +1,4 @@
-
+﻿
 import {
   login,
   loginWithGoogle,
@@ -29,7 +29,7 @@ import {
   View,
 } from 'react-native';
 
-// CONFIGURACIÓN GOOGLE
+// CONFIGURACI├ôN GOOGLE
 const GOOGLE_WEB_CLIENT_ID =
   process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
 
@@ -38,7 +38,7 @@ const GOOGLE_IOS_CLIENT_ID =
 
 if (!GOOGLE_WEB_CLIENT_ID) {
   console.warn(
-    'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID no está configurado.'
+    'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID no est├í configurado.'
   );
 }
 
@@ -103,24 +103,24 @@ export default function LoginScreen() {
     const email = correo.trim().toLowerCase();
     const name = nombre.trim();
 
-    // No modificar las contraseñas con trim()
+    // No modificar las contrase├▒as con trim()
     const pass = password;
     const confirmacion = confirmarPassword;
 
     setError('');
 
     if (!email) {
-      setError('Escribe tu correo electrónico.');
+      setError('Escribe tu correo electr├│nico.');
       return;
     }
 
     if (!correoValido(email)) {
-      setError('Escribe un correo electrónico válido.');
+      setError('Escribe un correo electr├│nico v├ílido.');
       return;
     }
 
     if (!pass) {
-      setError('Escribe tu contraseña.');
+      setError('Escribe tu contrase├▒a.');
       return;
     }
 
@@ -128,7 +128,7 @@ export default function LoginScreen() {
       if (!nombreValido(name)) {
         setError(
           'El nombre debe tener entre 3 y 120 caracteres. ' +
-          'Solo se permiten letras, espacios, apóstrofes, ' +
+          'Solo se permiten letras, espacios, ap├│strofes, ' +
           'puntos y guiones. No se aceptan etiquetas HTML.'
         );
         return;
@@ -136,19 +136,19 @@ export default function LoginScreen() {
 
       if (!passwordValida(pass)) {
         setError(
-          'La contraseña debe tener al menos 8 caracteres ' +
+          'La contrase├▒a debe tener al menos 8 caracteres ' +
           'y no superar 72 bytes.'
         );
         return;
       }
 
       if (!confirmacion) {
-        setError('Confirma tu contraseña.');
+        setError('Confirma tu contrase├▒a.');
         return;
       }
 
       if (pass !== confirmacion) {
-        setError('Las contraseñas no coinciden.');
+        setError('Las contrase├▒as no coinciden.');
         return;
       }
     }
@@ -166,7 +166,7 @@ export default function LoginScreen() {
         err instanceof Error
           ? err.message
           : mode === 'login'
-            ? 'No se pudo iniciar sesión.'
+            ? 'No se pudo iniciar sesi├│n.'
             : 'No se pudo crear la cuenta.'
       );
     } finally {
@@ -199,7 +199,7 @@ export default function LoginScreen() {
 
       if (!idToken) {
         throw new Error(
-          'Google no devolvió un token de identidad.'
+          'Google no devolvi├│ un token de identidad.'
         );
       }
 
@@ -208,25 +208,25 @@ export default function LoginScreen() {
       if (isErrorWithCode(err)) {
         if (err.code === statusCodes.IN_PROGRESS) {
           setError(
-            'Ya hay un inicio de sesión con Google en proceso.'
+            'Ya hay un inicio de sesi├│n con Google en proceso.'
           );
         } else if (
           err.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE
         ) {
           setError(
-            'Google Play Services no está disponible o necesita actualizarse.'
+            'Google Play Services no est├í disponible o necesita actualizarse.'
           );
         } else {
           setError(
             err.message ||
-            'No se pudo iniciar sesión con Google.'
+            'No se pudo iniciar sesi├│n con Google.'
           );
         }
       } else {
         setError(
           err instanceof Error
             ? err.message
-            : 'No se pudo iniciar sesión con Google.'
+            : 'No se pudo iniciar sesi├│n con Google.'
         );
       }
     } finally {
@@ -288,7 +288,7 @@ export default function LoginScreen() {
 
         <Text style={styles.subtitle}>
           {mode === 'login'
-            ? 'Inicia sesión para guardar tus plantas favoritas y acceder a tus funciones personales.'
+            ? 'Inicia sesi├│n para guardar tus plantas favoritas y acceder a tus funciones personales.'
             : 'Crea una cuenta para disfrutar de todas las funciones de Yolia.'}
         </Text>
 
@@ -311,7 +311,7 @@ export default function LoginScreen() {
 
           <Field
             icon="mail-outline"
-            placeholder="Correo electrónico"
+            placeholder="Correo electr├│nico"
             value={correo}
             onChangeText={setCorreo}
             autoCapitalize="none"
@@ -323,7 +323,7 @@ export default function LoginScreen() {
           />
 
           <PasswordField
-            placeholder="Contraseña"
+            placeholder="Contrase├▒a"
             value={password}
             onChangeText={setPassword}
             visible={mostrarPassword}
@@ -341,7 +341,7 @@ export default function LoginScreen() {
           {mode === 'register' && (
             <>
               <PasswordField
-                placeholder="Confirmar contraseña"
+                placeholder="Confirmar contrase├▒a"
                 value={confirmarPassword}
                 onChangeText={setConfirmarPassword}
                 visible={mostrarConfirmacion}
@@ -353,7 +353,7 @@ export default function LoginScreen() {
               />
 
               <Text style={styles.helper}>
-                Tu contraseña debe tener al menos 8 caracteres.
+                Tu contrase├▒a debe tener al menos 8 caracteres.
               </Text>
             </>
           )}
@@ -368,7 +368,7 @@ export default function LoginScreen() {
               style={styles.forgotButton}
             >
               <Text style={styles.linkText}>
-                ¿Olvidaste tu contraseña?
+                ┬┐Olvidaste tu contrase├▒a?
               </Text>
             </TouchableOpacity>
           )}
@@ -400,7 +400,7 @@ export default function LoginScreen() {
             ) : (
               <Text style={styles.primaryButtonText}>
                 {mode === 'login'
-                  ? 'Iniciar sesión'
+                  ? 'Iniciar sesi├│n'
                   : 'Crear cuenta'}
               </Text>
             )}
@@ -444,8 +444,8 @@ export default function LoginScreen() {
           >
             <Text style={styles.linkText}>
               {mode === 'login'
-                ? '¿No tienes cuenta? Regístrate'
-                : '¿Ya tienes cuenta? Inicia sesión'}
+                ? '┬┐No tienes cuenta? Reg├¡strate'
+                : '┬┐Ya tienes cuenta? Inicia sesi├│n'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -456,7 +456,7 @@ export default function LoginScreen() {
           style={styles.guestButton}
         >
           <Text style={styles.guestSubtitle}>
-            ¿Quieres explorar primero?
+            ┬┐Quieres explorar primero?
           </Text>
           <Text style={styles.guestTitle}>
             Continuar como invitado
@@ -464,7 +464,7 @@ export default function LoginScreen() {
         </TouchableOpacity>
 
         <Text style={styles.footer}>
-          Al utilizar Yolia aceptas nuestros términos
+          Al utilizar Yolia aceptas nuestros t├®rminos
           de uso y aviso de privacidad.
         </Text>
       </ScrollView>
@@ -495,7 +495,7 @@ function Field({
   );
 }
 
-// CAMPO DE CONTRASEÑA
+// CAMPO DE CONTRASE├æA
 function PasswordField({
   visible,
   onToggle,
