@@ -1,0 +1,53 @@
+# Dependencias
+node_modules/
+node_modules-respaldo/
+
+# Respaldos
+eas-archive/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Archivos nativos y credenciales
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+
+# Metro
+.metro-health-check*
+
+# Archivos temporales
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+*.tsbuildinfo
+.DS_Store
+
+# Variables de entorno locales
+.env
+.env*.local
+
+# Archivos locales
+server/data/
+app-example/
+.idea/
+.vscode/
+
+# Carpetas generadas
+/ios/
+/android/
+
+# Carpetas accidentales
+/herbaia-mobile/
+/yolia-api/
+/npx/
+/server/
