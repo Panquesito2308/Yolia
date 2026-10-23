@@ -1,10 +1,7 @@
+
 import { API_URL } from '@/services/apiUrl';
 
-/*
-|--------------------------------------------------------------------------
-| TIPOS
-|--------------------------------------------------------------------------
-*/
+// TIPOS
 
 export interface Usuario {
   id_usuario: number;
@@ -46,8 +43,8 @@ interface UsuarioApi {
   rol?: string;
   estado?: string | null;
 
-  es_premium?: boolean | number;
-  premium?: boolean | number;
+  es_premium?: boolean | number | string;
+  premium?: boolean | number | string;
 
   fecha_inicio_premium?: string | null;
   fecha_fin_premium?: string | null;
@@ -62,11 +59,28 @@ interface RespuestaAuth {
   id_usuario?: number;
 }
 
-/*
-|--------------------------------------------------------------------------
-| NORMALIZAR USUARIO
-|--------------------------------------------------------------------------
-*/
+// CONVERTIR VALORES PREMIUM A BOOLEANOS
+
+function convertirBooleano(valor: unknown): boolean {
+  if (typeof valor === 'boolean') {
+    return valor;
+  }
+
+  if (typeof valor === 'number') {
+    return valor === 1;
+  }
+
+  if (typeof valor === 'string') {
+    return (
+      valor.trim().toLowerCase() === 'true' ||
+      valor.trim() === '1'
+    );
+  }
+
+  return false;
+}
+
+// NORMALIZAR USUARIO
 
 function normalizarUsuario(
   usuario: UsuarioApi
@@ -76,7 +90,7 @@ function normalizarUsuario(
     usuario.correo ||
     '';
 
-  const premium = Boolean(
+  const premium = convertirBooleano(
     usuario.es_premium ??
       usuario.premium ??
       false
@@ -122,11 +136,7 @@ function normalizarUsuario(
   };
 }
 
-/*
-|--------------------------------------------------------------------------
-| LEER RESPUESTA JSON
-|--------------------------------------------------------------------------
-*/
+// LEER RESPUESTA JSON
 
 async function leerJson(
   respuesta: Response
@@ -134,8 +144,7 @@ async function leerJson(
   let datos: any = null;
 
   try {
-    datos =
-      await respuesta.json();
+    datos = await respuesta.json();
   } catch {
     throw new Error(
       'La respuesta del servidor no es válida.'
@@ -153,11 +162,7 @@ async function leerJson(
   return datos;
 }
 
-/*
-|--------------------------------------------------------------------------
-| VALIDAR RESPUESTA DE AUTENTICACIÓN
-|--------------------------------------------------------------------------
-*/
+// VALIDAR RESPUESTA DE AUTENTICACIÓN
 
 function obtenerDatosSesion(
   datos: RespuestaAuth
@@ -165,10 +170,7 @@ function obtenerDatosSesion(
   usuario: Usuario;
   token: string;
 } {
-  if (
-    !datos.token ||
-    !datos.usuario
-  ) {
+  if (!datos.token || !datos.usuario) {
     throw new Error(
       'La respuesta del servidor no contiene los datos de sesión.'
     );
@@ -176,18 +178,13 @@ function obtenerDatosSesion(
 
   return {
     token: datos.token,
-    usuario:
-      normalizarUsuario(
-        datos.usuario
-      ),
+    usuario: normalizarUsuario(
+      datos.usuario
+    ),
   };
 }
 
-/*
-|--------------------------------------------------------------------------
-| LOGIN NORMAL
-|--------------------------------------------------------------------------
-*/
+// LOGIN CON CORREO Y CONTRASEÑA
 
 export async function iniciarSesion(
   correo: string,
@@ -202,15 +199,13 @@ export async function iniciarSesion(
       method: 'POST',
 
       headers: {
-        'Content-Type':
-          'application/json',
+        'Content-Type': 'application/json',
       },
 
       body: JSON.stringify({
-        login:
-          correo
-            .trim()
-            .toLowerCase(),
+        login: correo
+          .trim()
+          .toLowerCase(),
 
         password,
       }),
@@ -223,11 +218,7 @@ export async function iniciarSesion(
   return obtenerDatosSesion(datos);
 }
 
-/*
-|--------------------------------------------------------------------------
-| LOGIN CON GOOGLE
-|--------------------------------------------------------------------------
-*/
+// LOGIN CON GOOGLE
 
 export async function iniciarSesionGoogle(
   credential: string
@@ -247,8 +238,7 @@ export async function iniciarSesionGoogle(
       method: 'POST',
 
       headers: {
-        'Content-Type':
-          'application/json',
+        'Content-Type': 'application/json',
       },
 
       body: JSON.stringify({
@@ -263,11 +253,7 @@ export async function iniciarSesionGoogle(
   return obtenerDatosSesion(datos);
 }
 
-/*
-|--------------------------------------------------------------------------
-| REGISTRO
-|--------------------------------------------------------------------------
-*/
+// REGISTRAR USUARIO
 
 export async function registrarUsuario(
   nombre: string,
@@ -283,18 +269,15 @@ export async function registrarUsuario(
       method: 'POST',
 
       headers: {
-        'Content-Type':
-          'application/json',
+        'Content-Type': 'application/json',
       },
 
       body: JSON.stringify({
-        nombre:
-          nombre.trim(),
+        nombre: nombre.trim(),
 
-        email:
-          correo
-            .trim()
-            .toLowerCase(),
+        email: correo
+          .trim()
+          .toLowerCase(),
 
         password,
       }),
@@ -303,43 +286,42 @@ export async function registrarUsuario(
 
   await leerJson(respuesta);
 
-  /*
-  |--------------------------------------------------------------------------
-  | AUTO LOGIN
-  |--------------------------------------------------------------------------
-  */
-
+  // Iniciar sesión después del registro.
   return iniciarSesion(
     correo,
     password
   );
 }
 
-/*
-|--------------------------------------------------------------------------
-| OBTENER SESIÓN
-|--------------------------------------------------------------------------
-*/
+// OBTENER SESIÓN ACTUALIZADA
 
 export async function obtenerSesion(
   token: string
 ): Promise<Usuario> {
+  if (!token) {
+    throw new Error(
+      'No existe un token de sesión.'
+    );
+  }
+
   const respuesta = await fetch(
     `${API_URL}/api/auth/me`,
     {
       method: 'GET',
 
       headers: {
-        Authorization:
-          `Bearer ${token}`,
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+        'Cache-Control': 'no-cache',
       },
+
+      cache: 'no-store',
     }
   );
 
-  const datos =
-    await leerJson(respuesta);
+  const datos = await leerJson(respuesta);
 
-  const usuario =
+  const usuario: UsuarioApi =
     datos.usuario || datos;
 
   if (
@@ -351,16 +333,10 @@ export async function obtenerSesion(
     );
   }
 
-  return normalizarUsuario(
-    usuario
-  );
+  return normalizarUsuario(usuario);
 }
 
-/*
-|--------------------------------------------------------------------------
-| ACTUALIZAR PERFIL
-|--------------------------------------------------------------------------
-*/
+// ACTUALIZAR PERFIL
 
 export async function actualizarPerfilApi(
   token: string,
@@ -376,21 +352,16 @@ export async function actualizarPerfilApi(
       method: 'PUT',
 
       headers: {
-        'Content-Type':
-          'application/json',
-
-        Authorization:
-          `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
       },
 
       body: JSON.stringify({
-        nombre:
-          datos.nombre.trim(),
+        nombre: datos.nombre.trim(),
 
-        email:
-          datos.email
-            .trim()
-            .toLowerCase(),
+        email: datos.email
+          .trim()
+          .toLowerCase(),
 
         telefono:
           datos.telefono?.trim() ||
@@ -413,11 +384,7 @@ export async function actualizarPerfilApi(
   );
 }
 
-/*
-|--------------------------------------------------------------------------
-| CAMBIAR CONTRASEÑA
-|--------------------------------------------------------------------------
-*/
+// CAMBIAR CONTRASEÑA
 
 export async function cambiarPasswordApi(
   token: string,
@@ -430,11 +397,8 @@ export async function cambiarPasswordApi(
       method: 'PUT',
 
       headers: {
-        'Content-Type':
-          'application/json',
-
-        Authorization:
-          `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
       },
 
       body: JSON.stringify({
@@ -444,8 +408,7 @@ export async function cambiarPasswordApi(
     }
   );
 
-  const datos =
-    await leerJson(respuesta);
+  const datos = await leerJson(respuesta);
 
   return (
     datos.mensaje ||
@@ -453,11 +416,7 @@ export async function cambiarPasswordApi(
   );
 }
 
-/*
-|--------------------------------------------------------------------------
-| OLVIDÉ MI CONTRASEÑA
-|--------------------------------------------------------------------------
-*/
+// SOLICITAR RECUPERACIÓN DE CONTRASEÑA
 
 export async function solicitarRecuperacionPassword(
   email: string
@@ -468,21 +427,18 @@ export async function solicitarRecuperacionPassword(
       method: 'POST',
 
       headers: {
-        'Content-Type':
-          'application/json',
+        'Content-Type': 'application/json',
       },
 
       body: JSON.stringify({
-        email:
-          email
-            .trim()
-            .toLowerCase(),
+        email: email
+          .trim()
+          .toLowerCase(),
       }),
     }
   );
 
-  const datos =
-    await leerJson(respuesta);
+  const datos = await leerJson(respuesta);
 
   return (
     datos.mensaje ||
@@ -490,11 +446,7 @@ export async function solicitarRecuperacionPassword(
   );
 }
 
-/*
-|--------------------------------------------------------------------------
-| RESTABLECER CONTRASEÑA
-|--------------------------------------------------------------------------
-*/
+// RESTABLECER CONTRASEÑA
 
 export async function restablecerPasswordApi(
   token: string,
@@ -506,8 +458,7 @@ export async function restablecerPasswordApi(
       method: 'POST',
 
       headers: {
-        'Content-Type':
-          'application/json',
+        'Content-Type': 'application/json',
       },
 
       body: JSON.stringify({
@@ -517,8 +468,7 @@ export async function restablecerPasswordApi(
     }
   );
 
-  const datos =
-    await leerJson(respuesta);
+  const datos = await leerJson(respuesta);
 
   return (
     datos.mensaje ||
@@ -526,11 +476,7 @@ export async function restablecerPasswordApi(
   );
 }
 
-/*
-|--------------------------------------------------------------------------
-| CERRAR SESIÓN
-|--------------------------------------------------------------------------
-*/
+// CERRAR SESIÓN
 
 export async function cerrarSesionApi(
   token: string
@@ -542,16 +488,12 @@ export async function cerrarSesionApi(
         method: 'POST',
 
         headers: {
-          Authorization:
-            `Bearer ${token}`,
+          Authorization: `Bearer ${token}`,
         },
       }
     );
   } catch {
-    /*
-    |--------------------------------------------------------------------------
-    | El cierre local continuará aunque la API no responda.
-    |--------------------------------------------------------------------------
-    */
+    // El cierre local continuará aunque
+    // el servidor no responda.
   }
 }

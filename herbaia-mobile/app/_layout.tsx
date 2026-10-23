@@ -1,9 +1,23 @@
-import { loadSession, useAuth } from "@/store/authStore";
+
+import {
+  loadSession,
+  refreshAuthUser,
+  useAuth,
+} from "@/store/authStore";
+
 import { loadFavorites } from "@/store/favoritesStore";
+
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { useEffect, useRef } from "react";
+
+import {
+  ActivityIndicator,
+  AppState,
+  type AppStateStatus,
+  View,
+} from "react-native";
+
 import "react-native-reanimated";
 
 export const unstable_settings = {
@@ -13,19 +27,87 @@ export const unstable_settings = {
 export default function RootLayout() {
   const { ready, token } = useAuth();
 
-  // Primero recuperamos la sesión guardada
+const ultimoEstadoApp = useRef<AppStateStatus | null>(null);
+
+  // RECUPERAR SESIÓN GUARDADA
   useEffect(() => {
-    loadSession().catch(() => {});
+    loadSession().catch((error) => {
+      console.warn(
+        "No se pudo recuperar la sesión:",
+        error
+      );
+    });
   }, []);
 
-  // Solo cargamos favoritos si existe una sesión
+  // CARGAR FAVORITOS CUANDO EXISTE SESIÓN
   useEffect(() => {
-    if (ready && token) {
-      loadFavorites().catch(() => {});
-    }
+    if (!ready || !token) return;
+
+    loadFavorites().catch((error) => {
+      console.warn(
+        "No se pudieron cargar los favoritos:",
+        error
+      );
+    });
   }, [ready, token]);
 
-  // Mientras comprobamos si existe una sesión guardada
+  // ACTUALIZAR PREMIUM AL INICIAR O CAMBIAR DE SESIÓN
+  useEffect(() => {
+    if (!ready || !token) return;
+
+    refreshAuthUser().catch((error) => {
+      console.warn(
+        "No se pudo actualizar el estado Premium:",
+        error
+      );
+    });
+  }, [ready, token]);
+
+  // ACTUALIZAR PREMIUM CUANDO LA APP VUELVA A PRIMER PLANO
+  useEffect(() => {
+    const subscription = AppState.addEventListener(
+      "change",
+      (nuevoEstado: AppStateStatus) => {
+        const estadoAnterior = ultimoEstadoApp.current;
+
+        ultimoEstadoApp.current = nuevoEstado;
+
+        const regresoAPrimerPlano =
+          (estadoAnterior === "background" ||
+            estadoAnterior === "inactive") &&
+          nuevoEstado === "active";
+
+        if (!regresoAPrimerPlano) {
+          return;
+        }
+
+        // Sin sesión, no necesitamos consultar Premium.
+        if (!ready || !token) {
+          return;
+        }
+
+        refreshAuthUser()
+          .then((usuarioActualizado) => {
+            console.log(
+              "Estado Premium actualizado:",
+              usuarioActualizado.es_premium
+            );
+          })
+          .catch((error) => {
+            console.warn(
+              "No se pudo comprobar la suscripción:",
+              error
+            );
+          });
+      }
+    );
+
+    return () => {
+      subscription.remove();
+    };
+  }, [ready, token]);
+
+  // PANTALLA DE CARGA
   if (!ready) {
     return (
       <View
@@ -36,7 +118,10 @@ export default function RootLayout() {
           alignItems: "center",
         }}
       >
-        <ActivityIndicator size="large" color="#166534" />
+        <ActivityIndicator
+          size="large"
+          color="#166534"
+        />
       </View>
     );
   }
@@ -47,31 +132,41 @@ export default function RootLayout() {
         {/* Inicio */}
         <Stack.Screen
           name="index"
-          options={{ headerShown: false }}
+          options={{
+            headerShown: false,
+          }}
         />
 
         {/* Login */}
         <Stack.Screen
           name="login"
-          options={{ headerShown: false }}
+          options={{
+            headerShown: false,
+          }}
         />
 
         {/* Aplicación principal */}
         <Stack.Screen
           name="(tabs)"
-          options={{ headerShown: false }}
+          options={{
+            headerShown: false,
+          }}
         />
 
         {/* Detalle de planta */}
         <Stack.Screen
           name="plant/[id]"
-          options={{ headerShown: false }}
+          options={{
+            headerShown: false,
+          }}
         />
 
         {/* Chat */}
         <Stack.Screen
           name="chat"
-          options={{ headerShown: false }}
+          options={{
+            headerShown: false,
+          }}
         />
       </Stack>
 
