@@ -36,6 +36,7 @@
 
     "plugins": [
       "expo-router",
+
       [
         "expo-splash-screen",
         {
@@ -49,15 +50,25 @@
           }
         }
       ],
+
       "expo-font",
       "expo-image",
       "expo-status-bar",
       "expo-web-browser",
       "expo-asset",
+
       [
         "@react-native-google-signin/google-signin",
         {
           "iosUrlScheme": "com.googleusercontent.apps.617736950097-relht0jl93r6ralsfc1g78i6d6fco0ou"
+        }
+      ],
+
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-3940256099942544~3347511713",
+          "iosAppId": "ca-app-pub-3940256099942544~1458002511"
         }
       ]
     ],

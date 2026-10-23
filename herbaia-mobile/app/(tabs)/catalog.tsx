@@ -1,27 +1,25 @@
 import Screen from '@/components/ui/Screen';
+import { YoliaColors } from '@/constants/yoliaTheme';
 import { API_URL } from '@/services/apiUrl';
-import {
-  obtenerPlantas,
-  PlantaApi,
-} from '@/services/plantsApi';
+import { obtenerPlantas, PlantaApi } from '@/services/plantsApi';
 
 import { Ionicons } from '@expo/vector-icons';
 import {
+  useFocusEffect,
   useLocalSearchParams,
   useRouter,
 } from 'expo-router';
 
 import {
-  useEffect,
+  useCallback,
   useMemo,
   useState,
 } from 'react';
 
 import {
   ActivityIndicator,
-  FlatList,
   Image,
-  RefreshControl,
+  ScrollView,
   Text,
   TextInput,
   TouchableOpacity,
@@ -30,15 +28,13 @@ import {
 
 /*
 |--------------------------------------------------------------------------
-| OBTENER URL DE IMAGEN
+| OBTENER IMAGEN
 |--------------------------------------------------------------------------
 */
 
-function obtenerImagenPlanta(
-  imagen?: string | null
-) {
+function obtenerImagenPlanta(imagen?: string | null) {
   if (!imagen) {
-    return null;
+    return 'https://images.unsplash.com/photo-1512428813834-c702c7702b78?w=600';
   }
 
   if (
@@ -53,87 +49,6 @@ function obtenerImagenPlanta(
 
 /*
 |--------------------------------------------------------------------------
-| COMPONENTE IMAGEN
-|--------------------------------------------------------------------------
-|
-| Si imagen_principal está vacío o el archivo ya no existe en el servidor,
-| mostramos un placeholder.
-|
-*/
-
-function PlantImage({
-  imagen,
-}: {
-  imagen?: string | null;
-}) {
-  const [errorImagen, setErrorImagen] =
-    useState(false);
-
-  const uri =
-    obtenerImagenPlanta(imagen);
-
-  /*
-  |--------------------------------------------------------------------------
-  | PLACEHOLDER
-  |--------------------------------------------------------------------------
-  */
-
-  if (!uri || errorImagen) {
-    return (
-      <View
-        style={{
-          height: 160,
-          width: '100%',
-          backgroundColor: '#E8F5E9',
-          justifyContent: 'center',
-          alignItems: 'center',
-        }}
-      >
-        <Ionicons
-          name="leaf"
-          size={55}
-          color="#166534"
-        />
-
-        <Text
-          style={{
-            marginTop: 8,
-            color: '#166534',
-            fontSize: 12,
-            fontWeight: '600',
-          }}
-        >
-          Imagen no disponible
-        </Text>
-      </View>
-    );
-  }
-
-  /*
-  |--------------------------------------------------------------------------
-  | IMAGEN REAL
-  |--------------------------------------------------------------------------
-  */
-
-  return (
-    <Image
-      source={{
-        uri,
-      }}
-      onError={() =>
-        setErrorImagen(true)
-      }
-      style={{
-        height: 160,
-        width: '100%',
-      }}
-      resizeMode="cover"
-    />
-  );
-}
-
-/*
-|--------------------------------------------------------------------------
 | CATÁLOGO
 |--------------------------------------------------------------------------
 */
@@ -143,25 +58,14 @@ export default function Catalog() {
 
   /*
   |--------------------------------------------------------------------------
-  | PARÁMETROS
+  | PARÁMETROS RECIBIDOS DEL HOME
   |--------------------------------------------------------------------------
-  |
-  | Cuando entramos desde Categorías podemos recibir:
-  |
-  | /catalog?categoria=Digestiva
-  |
   */
 
-  const params =
-    useLocalSearchParams<{
-      categoria?: string;
-    }>();
-
-  const categoriaSeleccionada =
-    typeof params.categoria ===
-    'string'
-      ? params.categoria
-      : '';
+  const params = useLocalSearchParams<{
+    categoria?: string;
+    q?: string;
+  }>();
 
   /*
   |--------------------------------------------------------------------------
@@ -169,202 +73,138 @@ export default function Catalog() {
   |--------------------------------------------------------------------------
   */
 
-  const [search, setSearch] =
-    useState('');
+  const [plants, setPlants] = useState<PlantaApi[]>([]);
 
-  const [plants, setPlants] =
-    useState<PlantaApi[]>([]);
-
-  const [loading, setLoading] =
-    useState(true);
+  const [search, setSearch] = useState(() => {
+    return typeof params.q === 'string'
+      ? params.q
+      : '';
+  });
 
   const [
-    refreshing,
-    setRefreshing,
-  ] = useState(false);
+    categoriaSeleccionada,
+    setCategoriaSeleccionada,
+  ] = useState(() => {
+    if (
+      typeof params.categoria === 'string' &&
+      params.categoria.trim()
+    ) {
+      return params.categoria;
+    }
 
-  const [error, setError] =
-    useState('');
+    return 'Todas';
+  });
+
+  const [loading, setLoading] = useState(true);
+
+  const [error, setError] = useState('');
 
   /*
   |--------------------------------------------------------------------------
-  | REFRESCAR PLANTAS
+  | CARGAR PLANTAS
   |--------------------------------------------------------------------------
-  |
-  | Esta función se utiliza cuando:
-  |
-  | - El usuario desliza hacia abajo.
-  | - El usuario toca "Intentar nuevamente".
-  |
   */
 
-  const cargarPlantas = async (
-    actualizando = false
-  ) => {
+  const cargarPlantas = useCallback(async () => {
     try {
       setError('');
+      setLoading(true);
 
-      if (actualizando) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
-      }
-
-      const datos =
-        await obtenerPlantas();
+      const datos = await obtenerPlantas();
 
       setPlants(datos);
-    } catch (error) {
-      const mensaje =
-        error instanceof Error
-          ? error.message
-          : 'No se pudieron cargar las plantas';
-
-      setError(mensaje);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudieron cargar las plantas'
+      );
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
-  };
+  }, []);
 
   /*
   |--------------------------------------------------------------------------
-  | PRIMERA CARGA
+  | RECARGAR AL ENTRAR AL CATÁLOGO
   |--------------------------------------------------------------------------
-  |
-  | No llamamos directamente cargarPlantas() desde el efecto para evitar
-  | la advertencia:
-  |
-  | "Calling setState synchronously within an effect..."
-  |
   */
 
-  useEffect(() => {
-    let activo = true;
+  useFocusEffect(
+    useCallback(() => {
+      void cargarPlantas();
+    }, [cargarPlantas])
+  );
 
-    const cargarInicial =
-      async () => {
-        try {
-          const datos =
-            await obtenerPlantas();
+  /*
+  |--------------------------------------------------------------------------
+  | CATEGORÍAS DINÁMICAS
+  |--------------------------------------------------------------------------
+  */
 
-          if (!activo) {
-            return;
-          }
+  const categorias = useMemo(() => {
+    const nombres = plants
+      .map((plant) => plant.categoria)
+      .filter(
+        (categoria): categoria is string =>
+          Boolean(categoria)
+      );
 
-          setPlants(datos);
-          setError('');
-        } catch (error) {
-          if (!activo) {
-            return;
-          }
+    const unicas = Array.from(
+      new Set(nombres)
+    );
 
-          const mensaje =
-            error instanceof Error
-              ? error.message
-              : 'No se pudieron cargar las plantas';
-
-          setError(mensaje);
-        } finally {
-          if (activo) {
-            setLoading(false);
-          }
-        }
-      };
-
-    void cargarInicial();
-
-    return () => {
-      activo = false;
-    };
-  }, []);
+    return ['Todas', ...unicas];
+  }, [plants]);
 
   /*
   |--------------------------------------------------------------------------
   | FILTRAR PLANTAS
   |--------------------------------------------------------------------------
-  |
-  | Primero filtramos por la categoría seleccionada.
-  |
-  | Después aplicamos la búsqueda por:
-  |
-  | - Nombre común
-  | - Nombre científico
-  | - Categoría
-  |
   */
 
-  const filtered = useMemo(() => {
-    let resultado = [...plants];
+  const plantasFiltradas = useMemo(() => {
+    const texto = search
+      .trim()
+      .toLowerCase();
 
-    /*
-    |--------------------------------------------------------------------------
-    | CATEGORÍA
-    |--------------------------------------------------------------------------
-    */
+    return plants.filter((plant) => {
+      /*
+      |--------------------------------------------------------------------------
+      | FILTRO DE TEXTO
+      |--------------------------------------------------------------------------
+      */
 
-    if (categoriaSeleccionada) {
-      const categoriaBuscada =
-        categoriaSeleccionada
-          .trim()
-          .toLowerCase();
+      const nombreComun =
+        plant.nombre_comun?.toLowerCase() || '';
 
-      resultado =
-        resultado.filter(
-          (plant) =>
-            plant.categoria
-              ?.trim()
-              .toLowerCase() ===
-            categoriaBuscada
-        );
-    }
+      const nombreCientifico =
+        plant.nombre_cientifico?.toLowerCase() || '';
 
-    /*
-    |--------------------------------------------------------------------------
-    | BÚSQUEDA
-    |--------------------------------------------------------------------------
-    */
+      const categoria =
+        plant.categoria?.toLowerCase() || '';
 
-    const texto =
-      search
-        .trim()
-        .toLowerCase();
+      const coincideTexto =
+        !texto ||
+        nombreComun.includes(texto) ||
+        nombreCientifico.includes(texto) ||
+        categoria.includes(texto);
 
-    if (texto) {
-      resultado =
-        resultado.filter(
-          (plant) => {
-            const nombreComun =
-              plant.nombre_comun
-                ?.toLowerCase() ||
-              '';
+      /*
+      |--------------------------------------------------------------------------
+      | FILTRO DE CATEGORÍA
+      |--------------------------------------------------------------------------
+      */
 
-            const nombreCientifico =
-              plant.nombre_cientifico
-                ?.toLowerCase() ||
-              '';
+      const coincideCategoria =
+        categoriaSeleccionada === 'Todas' ||
+        plant.categoria === categoriaSeleccionada;
 
-            const categoria =
-              plant.categoria
-                ?.toLowerCase() ||
-              '';
-
-            return (
-              nombreComun.includes(
-                texto
-              ) ||
-              nombreCientifico.includes(
-                texto
-              ) ||
-              categoria.includes(
-                texto
-              )
-            );
-          }
-        );
-    }
-
-    return resultado;
+      return (
+        coincideTexto &&
+        coincideCategoria
+      );
+    });
   }, [
     plants,
     search,
@@ -373,628 +213,809 @@ export default function Catalog() {
 
   /*
   |--------------------------------------------------------------------------
-  | CARGANDO
+  | ABRIR DETALLE
   |--------------------------------------------------------------------------
   */
 
-  if (loading) {
-    return (
-      <Screen>
-        <View
-          style={{
-            flex: 1,
-            justifyContent:
-              'center',
-            alignItems: 'center',
-          }}
-        >
-          <ActivityIndicator
-            size="large"
-            color="#166534"
-          />
-
-          <Text
-            style={{
-              marginTop: 12,
-              color: '#6B7280',
-            }}
-          >
-            Cargando plantas...
-          </Text>
-        </View>
-      </Screen>
-    );
+  function abrirPlanta(id: number) {
+    router.push({
+      pathname: '/plant/[id]',
+      params: {
+        id: String(id),
+      },
+    });
   }
 
   /*
   |--------------------------------------------------------------------------
-  | ERROR
+  | LIMPIAR FILTROS
   |--------------------------------------------------------------------------
   */
 
-  if (error) {
-    return (
-      <Screen>
-        <View
-          style={{
-            flex: 1,
-            justifyContent:
-              'center',
-            alignItems: 'center',
-            paddingHorizontal: 24,
-          }}
-        >
-          <View
-            style={{
-              width: 100,
-              height: 100,
-              borderRadius: 50,
-              backgroundColor:
-                '#FEE2E2',
-              justifyContent:
-                'center',
-              alignItems: 'center',
-            }}
-          >
-            <Ionicons
-              name="cloud-offline-outline"
-              size={50}
-              color="#B91C1C"
-            />
-          </View>
-
-          <Text
-            style={{
-              fontSize: 20,
-              fontWeight: 'bold',
-              color: '#B91C1C',
-              textAlign: 'center',
-              marginTop: 18,
-            }}
-          >
-            No se pudo cargar el
-            catálogo
-          </Text>
-
-          <Text
-            style={{
-              color: '#6B7280',
-              textAlign: 'center',
-              marginTop: 10,
-              lineHeight: 21,
-            }}
-          >
-            {error}
-          </Text>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() =>
-              void cargarPlantas()
-            }
-            style={{
-              backgroundColor:
-                '#166534',
-              paddingHorizontal: 22,
-              paddingVertical: 13,
-              borderRadius: 14,
-              marginTop: 20,
-            }}
-          >
-            <Text
-              style={{
-                color: '#FFFFFF',
-                fontWeight: 'bold',
-              }}
-            >
-              Intentar nuevamente
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </Screen>
-    );
+  function limpiarFiltros() {
+    setSearch('');
+    setCategoriaSeleccionada('Todas');
   }
 
   /*
   |--------------------------------------------------------------------------
-  | CATÁLOGO
+  | INTERFAZ
   |--------------------------------------------------------------------------
   */
 
   return (
     <Screen>
-      <FlatList
-        style={{
-          flex: 1,
-        }}
-        data={filtered}
-        keyExtractor={(item) =>
-          item.id_planta.toString()
-        }
-        showsVerticalScrollIndicator={
-          false
-        }
+      <ScrollView
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={{
-          paddingBottom: 120,
+          paddingBottom: 135,
         }}
-
-        /*
+      >
+        {/*
         |--------------------------------------------------------------------------
-        | REFRESH
+        | ENCABEZADO
         |--------------------------------------------------------------------------
-        */
+        */}
 
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() =>
-              void cargarPlantas(
-                true
-              )
-            }
-            colors={[
-              '#166534',
-            ]}
-            tintColor="#166534"
+        <View
+          style={{
+            marginTop: 8,
+          }}
+        >
+          <Text
+            style={{
+              color: YoliaColors.green,
+
+              fontSize: 13,
+              fontWeight: '700',
+
+              textTransform: 'uppercase',
+              letterSpacing: 1.2,
+            }}
+          >
+            Yolia
+          </Text>
+
+          <Text
+            style={{
+              marginTop: 4,
+
+              color: YoliaColors.text,
+
+              fontSize: 30,
+              lineHeight: 36,
+
+              fontWeight: '900',
+            }}
+          >
+            Catálogo
+          </Text>
+
+          <Text
+            style={{
+              marginTop: 6,
+
+              color: YoliaColors.textSecondary,
+
+              fontSize: 14,
+              lineHeight: 21,
+            }}
+          >
+            Explora nuestra colección de plantas
+            medicinales.
+          </Text>
+        </View>
+
+        {/*
+        |--------------------------------------------------------------------------
+        | BUSCADOR
+        |--------------------------------------------------------------------------
+        */}
+
+        <View
+          style={{
+            marginTop: 22,
+
+            minHeight: 57,
+
+            backgroundColor: YoliaColors.white,
+
+            borderRadius: 19,
+
+            borderWidth: 1,
+            borderColor: YoliaColors.border,
+
+            flexDirection: 'row',
+            alignItems: 'center',
+
+            paddingHorizontal: 16,
+
+            shadowColor: '#000',
+            shadowOpacity: 0.035,
+            shadowRadius: 8,
+
+            shadowOffset: {
+              width: 0,
+              height: 3,
+            },
+
+            elevation: 2,
+          }}
+        >
+          <Ionicons
+            name="search-outline"
+            size={21}
+            color={YoliaColors.greenSoft}
           />
-        }
 
-        /*
-        |--------------------------------------------------------------------------
-        | HEADER
-        |--------------------------------------------------------------------------
-        */
+          <TextInput
+            placeholder="Buscar plantas..."
+            placeholderTextColor="#99958F"
+            value={search}
+            onChangeText={setSearch}
+            autoCapitalize="none"
+            returnKeyType="search"
+            style={{
+              flex: 1,
 
-        ListHeaderComponent={
-          <>
-            <View
+              paddingLeft: 11,
+              paddingVertical: 15,
+
+              color: YoliaColors.text,
+
+              fontSize: 15,
+            }}
+          />
+
+          {search.length > 0 && (
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => setSearch('')}
+            >
+              <Ionicons
+                name="close-circle"
+                size={20}
+                color="#AAA59D"
+              />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/*
+        |--------------------------------------------------------------------------
+        | ENCABEZADO CATEGORÍAS
+        |--------------------------------------------------------------------------
+        */}
+
+        <View
+          style={{
+            marginTop: 26,
+
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <View>
+            <Text
               style={{
-                flexDirection:
-                  'row',
-                alignItems:
-                  'center',
-                marginTop: 20,
+                color: YoliaColors.text,
+
+                fontSize: 17,
+                fontWeight: '800',
               }}
             >
-              {categoriaSeleccionada ? (
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() =>
-                    router.back()
-                  }
-                  style={{
-                    width: 42,
-                    height: 42,
-                    borderRadius: 21,
-                    backgroundColor:
-                      '#FFFFFF',
-                    justifyContent:
-                      'center',
-                    alignItems:
-                      'center',
-                    marginRight: 12,
+              Categorías
+            </Text>
 
-                    elevation: 2,
+            <Text
+              style={{
+                marginTop: 2,
 
-                    shadowColor:
-                      '#000000',
-                    shadowOpacity:
-                      0.05,
-                    shadowRadius: 5,
-                    shadowOffset: {
-                      width: 0,
-                      height: 2,
-                    },
-                  }}
-                >
-                  <Ionicons
-                    name="arrow-back"
-                    size={21}
-                    color="#166534"
-                  />
-                </TouchableOpacity>
-              ) : null}
+                color: YoliaColors.textSecondary,
 
-              <View
+                fontSize: 11,
+              }}
+            >
+              Filtra las plantas por categoría
+            </Text>
+          </View>
+
+          {(
+            categoriaSeleccionada !== 'Todas' ||
+            search.length > 0
+          ) && (
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={limpiarFiltros}
+            >
+              <Text
                 style={{
-                  flex: 1,
+                  color: YoliaColors.green,
+
+                  fontSize: 11,
+                  fontWeight: '700',
+                }}
+              >
+                Limpiar
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/*
+        |--------------------------------------------------------------------------
+        | FILTROS
+        |--------------------------------------------------------------------------
+        */}
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{
+            gap: 8,
+
+            paddingTop: 13,
+            paddingRight: 20,
+          }}
+        >
+          {categorias.map((categoria) => {
+            const seleccionada =
+              categoriaSeleccionada ===
+              categoria;
+
+            return (
+              <TouchableOpacity
+                key={categoria}
+                activeOpacity={0.8}
+                onPress={() =>
+                  setCategoriaSeleccionada(
+                    categoria
+                  )
+                }
+                style={{
+                  paddingHorizontal: 16,
+                  paddingVertical: 10,
+
+                  borderRadius: 50,
+
+                  backgroundColor: seleccionada
+                    ? YoliaColors.green
+                    : YoliaColors.white,
+
+                  borderWidth: 1,
+
+                  borderColor: seleccionada
+                    ? YoliaColors.green
+                    : YoliaColors.border,
                 }}
               >
                 <Text
                   style={{
-                    fontSize: 28,
-                    fontWeight:
-                      '900',
-                    color:
-                      '#111827',
+                    color: seleccionada
+                      ? YoliaColors.white
+                      : YoliaColors.text,
+
+                    fontSize: 12,
+
+                    fontWeight: seleccionada
+                      ? '800'
+                      : '600',
                   }}
                 >
-                  🌿 Catálogo
+                  {categoria}
                 </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
 
-                {categoriaSeleccionada ? (
-                  <Text
-                    style={{
-                      marginTop: 3,
-                      color:
-                        '#166534',
-                      fontWeight:
-                        '600',
-                    }}
-                  >
-                    {
-                      categoriaSeleccionada
-                    }
-                  </Text>
-                ) : (
-                  <Text
-                    style={{
-                      marginTop: 3,
-                      color:
-                        '#6B7280',
-                    }}
-                  >
-                    Explora nuestras
-                    plantas medicinales
-                  </Text>
-                )}
-              </View>
-            </View>
-
-            {/*
-            |--------------------------------------------------------------------------
-            | BUSCADOR
-            |--------------------------------------------------------------------------
-            */}
-
-            <View
-              style={{
-                flexDirection:
-                  'row',
-                alignItems:
-                  'center',
-
-                backgroundColor:
-                  '#FFFFFF',
-
-                borderRadius: 18,
-
-                paddingHorizontal:
-                  16,
-
-                marginTop: 18,
-                marginBottom: 20,
-
-                elevation: 3,
-
-                shadowColor:
-                  '#000000',
-                shadowOpacity:
-                  0.05,
-                shadowRadius: 8,
-
-                shadowOffset: {
-                  width: 0,
-                  height: 3,
-                },
-              }}
-            >
-              <Ionicons
-                name="search-outline"
-                size={20}
-                color="#9CA3AF"
-              />
-
-              <TextInput
-                placeholder={
-                  categoriaSeleccionada
-                    ? `Buscar en ${categoriaSeleccionada}...`
-                    : 'Buscar planta...'
-                }
-                placeholderTextColor="#9CA3AF"
-                value={search}
-                onChangeText={
-                  setSearch
-                }
-                autoCapitalize="none"
-                style={{
-                  flex: 1,
-                  paddingVertical:
-                    14,
-                  marginLeft: 10,
-                  fontSize: 15,
-                  color:
-                    '#111827',
-                }}
-              />
-
-              {search.length > 0 ? (
-                <TouchableOpacity
-                  onPress={() =>
-                    setSearch('')
-                  }
-                >
-                  <Ionicons
-                    name="close-circle"
-                    size={20}
-                    color="#9CA3AF"
-                  />
-                </TouchableOpacity>
-              ) : null}
-            </View>
-          </>
-        }
-
-        /*
+        {/*
         |--------------------------------------------------------------------------
-        | SIN RESULTADOS
+        | RESULTADOS
         |--------------------------------------------------------------------------
-        */
+        */}
 
-        ListEmptyComponent={
+        {!loading && !error && (
           <View
             style={{
-              alignItems:
-                'center',
-              marginTop: 60,
-              paddingHorizontal:
-                20,
+              marginTop: 27,
+
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
             }}
           >
             <View
               style={{
-                width: 100,
-                height: 100,
-                borderRadius: 50,
+                flex: 1,
+              }}
+            >
+              <Text
+                style={{
+                  color: YoliaColors.text,
+
+                  fontSize: 18,
+                  fontWeight: '800',
+                }}
+              >
+                {categoriaSeleccionada ===
+                'Todas'
+                  ? 'Todas las plantas'
+                  : categoriaSeleccionada}
+              </Text>
+
+              <Text
+                style={{
+                  marginTop: 3,
+
+                  color: YoliaColors.textSecondary,
+
+                  fontSize: 11,
+                }}
+              >
+                {plantasFiltradas.length}{' '}
+                {plantasFiltradas.length === 1
+                  ? 'planta encontrada'
+                  : 'plantas encontradas'}
+              </Text>
+            </View>
+
+            <View
+              style={{
+                width: 39,
+                height: 39,
+
+                borderRadius: 13,
 
                 backgroundColor:
-                  '#DCFCE7',
+                  YoliaColors.greenLight,
 
-                justifyContent:
-                  'center',
-
-                alignItems:
-                  'center',
+                justifyContent: 'center',
+                alignItems: 'center',
               }}
             >
               <Ionicons
                 name="leaf-outline"
-                size={48}
-                color="#166534"
+                size={19}
+                color={YoliaColors.green}
+              />
+            </View>
+          </View>
+        )}
+
+        {/*
+        |--------------------------------------------------------------------------
+        | CARGANDO
+        |--------------------------------------------------------------------------
+        */}
+
+        {loading && (
+          <View
+            style={{
+              paddingVertical: 70,
+
+              alignItems: 'center',
+            }}
+          >
+            <ActivityIndicator
+              size="large"
+              color={YoliaColors.green}
+            />
+
+            <Text
+              style={{
+                marginTop: 12,
+
+                color: YoliaColors.textSecondary,
+
+                fontSize: 13,
+              }}
+            >
+              Cargando catálogo...
+            </Text>
+          </View>
+        )}
+
+        {/*
+        |--------------------------------------------------------------------------
+        | ERROR
+        |--------------------------------------------------------------------------
+        */}
+
+        {!loading && error ? (
+          <View
+            style={{
+              marginTop: 25,
+
+              padding: 25,
+
+              borderRadius: 22,
+
+              backgroundColor: YoliaColors.white,
+
+              borderWidth: 1,
+              borderColor: YoliaColors.border,
+
+              alignItems: 'center',
+            }}
+          >
+            <View
+              style={{
+                width: 58,
+                height: 58,
+
+                borderRadius: 20,
+
+                backgroundColor: '#F8EDED',
+
+                justifyContent: 'center',
+                alignItems: 'center',
+              }}
+            >
+              <Ionicons
+                name="cloud-offline-outline"
+                size={28}
+                color={YoliaColors.danger}
               />
             </View>
 
             <Text
               style={{
-                fontSize: 18,
-                fontWeight:
-                  '800',
-                color: '#111827',
-                marginTop: 18,
+                marginTop: 13,
+
+                color: YoliaColors.text,
+
+                fontSize: 16,
+                fontWeight: '800',
+
+                textAlign: 'center',
               }}
             >
-              No se encontraron
-              plantas
+              No pudimos cargar el catálogo
             </Text>
 
             <Text
               style={{
-                color: '#6B7280',
-                marginTop: 8,
-                textAlign:
-                  'center',
-                lineHeight: 20,
+                marginTop: 5,
+
+                color: YoliaColors.textSecondary,
+
+                fontSize: 12,
+                lineHeight: 18,
+
+                textAlign: 'center',
               }}
             >
-              {categoriaSeleccionada
-                ? `No hay plantas disponibles en ${categoriaSeleccionada}.`
-                : 'Intenta buscar con otro nombre.'}
+              {error}
             </Text>
-          </View>
-        }
 
-        /*
-        |--------------------------------------------------------------------------
-        | TARJETA DE PLANTA
-        |--------------------------------------------------------------------------
-        */
-
-        renderItem={({
-          item,
-        }) => (
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() =>
-              router.push({
-                pathname:
-                  '/plant/[id]',
-                params: {
-                  id: item.id_planta.toString(),
-                },
-              })
-            }
-            style={{
-              backgroundColor:
-                '#FFFFFF',
-
-              borderRadius: 24,
-
-              marginBottom: 18,
-
-              overflow:
-                'hidden',
-
-              shadowColor:
-                '#000000',
-              shadowOpacity:
-                0.07,
-              shadowRadius: 10,
-
-              shadowOffset: {
-                width: 0,
-                height: 4,
-              },
-
-              elevation: 4,
-            }}
-          >
-            {/*
-            |--------------------------------------------------------------------------
-            | IMAGEN
-            |--------------------------------------------------------------------------
-            */}
-
-            <PlantImage
-              imagen={
-                item.imagen_principal
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() =>
+                void cargarPlantas()
               }
-            />
+              style={{
+                marginTop: 16,
 
-            {/*
-            |--------------------------------------------------------------------------
-            | INFORMACIÓN
-            |--------------------------------------------------------------------------
-            */}
+                backgroundColor:
+                  YoliaColors.green,
 
+                borderRadius: 13,
+
+                paddingHorizontal: 18,
+                paddingVertical: 10,
+              }}
+            >
+              <Text
+                style={{
+                  color: YoliaColors.white,
+
+                  fontSize: 12,
+                  fontWeight: '700',
+                }}
+              >
+                Reintentar
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
+        {/*
+        |--------------------------------------------------------------------------
+        | SIN RESULTADOS
+        |--------------------------------------------------------------------------
+        */}
+
+        {!loading &&
+          !error &&
+          plantasFiltradas.length === 0 && (
             <View
               style={{
-                padding: 16,
+                marginTop: 25,
+
+                paddingVertical: 40,
+                paddingHorizontal: 25,
+
+                borderRadius: 22,
+
+                backgroundColor:
+                  YoliaColors.beigeLight,
+
+                alignItems: 'center',
               }}
             >
-              <Text
-                style={{
-                  fontWeight:
-                    '800',
-                  fontSize: 19,
-                  color:
-                    '#111827',
-                }}
-              >
-                {
-                  item.nombre_comun
-                }
-              </Text>
-
-              <Text
-                style={{
-                  color:
-                    '#6B7280',
-                  fontStyle:
-                    'italic',
-                  marginTop: 4,
-                  fontSize: 15,
-                }}
-              >
-                {
-                  item.nombre_cientifico
-                }
-              </Text>
-
-              {/*
-              |--------------------------------------------------------------------------
-              | CATEGORÍA
-              |--------------------------------------------------------------------------
-              */}
-
               <View
                 style={{
-                  alignSelf:
-                    'flex-start',
+                  width: 60,
+                  height: 60,
+
+                  borderRadius: 20,
 
                   backgroundColor:
-                    '#DCFCE7',
+                    YoliaColors.white,
+
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                }}
+              >
+                <Ionicons
+                  name="search-outline"
+                  size={27}
+                  color={YoliaColors.greenSoft}
+                />
+              </View>
+
+              <Text
+                style={{
+                  marginTop: 13,
+
+                  color: YoliaColors.text,
+
+                  fontSize: 16,
+                  fontWeight: '800',
+                }}
+              >
+                Sin resultados
+              </Text>
+
+              <Text
+                style={{
+                  marginTop: 5,
+
+                  color: YoliaColors.textSecondary,
+
+                  fontSize: 12,
+                  lineHeight: 18,
+
+                  textAlign: 'center',
+                }}
+              >
+                No encontramos plantas con los
+                filtros seleccionados.
+              </Text>
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={limpiarFiltros}
+                style={{
+                  marginTop: 15,
+
+                  paddingHorizontal: 17,
+                  paddingVertical: 9,
 
                   borderRadius: 12,
 
-                  paddingHorizontal:
-                    10,
-
-                  paddingVertical:
-                    5,
-
-                  marginTop: 10,
+                  backgroundColor:
+                    YoliaColors.green,
                 }}
               >
                 <Text
                   style={{
-                    color:
-                      '#166534',
-                    fontWeight:
-                      '700',
-                    fontSize: 13,
+                    color: YoliaColors.white,
+
+                    fontSize: 11,
+                    fontWeight: '700',
                   }}
                 >
-                  {item.categoria ||
-                    'Sin categoría'}
+                  Mostrar todas
                 </Text>
-              </View>
-
-              {/*
-              |--------------------------------------------------------------------------
-              | DESCRIPCIÓN
-              |--------------------------------------------------------------------------
-              |
-              | El listado actual del backend no devuelve descripción.
-              | Pero lo dejamos preparado por si posteriormente la agregamos.
-              |
-              */}
-
-              {item.descripcion ? (
-                <Text
-                  numberOfLines={2}
-                  style={{
-                    color:
-                      '#6B7280',
-                    marginTop: 10,
-                    lineHeight: 20,
-                  }}
-                >
-                  {
-                    item.descripcion
-                  }
-                </Text>
-              ) : null}
-
-              {/*
-              |--------------------------------------------------------------------------
-              | VER INFORMACIÓN
-              |--------------------------------------------------------------------------
-              */}
-
-              <View
-                style={{
-                  flexDirection:
-                    'row',
-                  alignItems:
-                    'center',
-                  marginTop: 14,
-                }}
-              >
-                <Text
-                  style={{
-                    color:
-                      '#166534',
-                    fontWeight:
-                      '700',
-                    fontSize: 14,
-                  }}
-                >
-                  Ver información
-                </Text>
-
-                <Ionicons
-                  name="arrow-forward"
-                  size={16}
-                  color="#166534"
-                  style={{
-                    marginLeft: 5,
-                  }}
-                />
-              </View>
+              </TouchableOpacity>
             </View>
-          </TouchableOpacity>
-        )}
-      />
+          )}
+
+        {/*
+        |--------------------------------------------------------------------------
+        | LISTA DE PLANTAS
+        |--------------------------------------------------------------------------
+        */}
+
+        {!loading &&
+          !error &&
+          plantasFiltradas.length > 0 && (
+            <View
+              style={{
+                marginTop: 16,
+
+                gap: 11,
+              }}
+            >
+              {plantasFiltradas.map((item) => (
+                <TouchableOpacity
+                  key={item.id_planta}
+                  activeOpacity={0.88}
+                  onPress={() =>
+                    abrirPlanta(item.id_planta)
+                  }
+                  style={{
+                    minHeight: 116,
+
+                    backgroundColor:
+                      YoliaColors.white,
+
+                    borderRadius: 20,
+
+                    borderWidth: 1,
+                    borderColor:
+                      YoliaColors.border,
+
+                    padding: 9,
+
+                    flexDirection: 'row',
+                    alignItems: 'center',
+
+                    shadowColor: '#000',
+                    shadowOpacity: 0.025,
+                    shadowRadius: 6,
+
+                    shadowOffset: {
+                      width: 0,
+                      height: 3,
+                    },
+
+                    elevation: 1,
+                  }}
+                >
+                  {/*
+                  |--------------------------------------------------------------------------
+                  | IMAGEN
+                  |--------------------------------------------------------------------------
+                  */}
+
+                  <Image
+                    source={{
+                      uri: obtenerImagenPlanta(
+                        item.imagen_principal
+                      ),
+                    }}
+                    style={{
+                      width: 98,
+                      height: 98,
+
+                      borderRadius: 15,
+
+                      resizeMode: 'cover',
+
+                      backgroundColor:
+                        YoliaColors.beigeLight,
+                    }}
+                  />
+
+                  {/*
+                  |--------------------------------------------------------------------------
+                  | INFORMACIÓN
+                  |--------------------------------------------------------------------------
+                  */}
+
+                  <View
+                    style={{
+                      flex: 1,
+
+                      marginLeft: 14,
+
+                      paddingVertical: 5,
+                    }}
+                  >
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'flex-start',
+                      }}
+                    >
+                      <View
+                        style={{
+                          flex: 1,
+                        }}
+                      >
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            color:
+                              YoliaColors.text,
+
+                            fontSize: 16,
+                            fontWeight: '800',
+                          }}
+                        >
+                          {item.nombre_comun}
+                        </Text>
+
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            marginTop: 3,
+
+                            color:
+                              YoliaColors.textSecondary,
+
+                            fontSize: 11,
+
+                            fontStyle: 'italic',
+                          }}
+                        >
+                          {item.nombre_cientifico}
+                        </Text>
+                      </View>
+
+                      <View
+                        style={{
+                          width: 30,
+                          height: 30,
+
+                          borderRadius: 11,
+
+                          backgroundColor:
+                            YoliaColors.greenLight,
+
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Ionicons
+                          name="chevron-forward"
+                          size={16}
+                          color={YoliaColors.green}
+                        />
+                      </View>
+                    </View>
+
+                    <View
+                      style={{
+                        alignSelf: 'flex-start',
+
+                        marginTop: 12,
+
+                        paddingHorizontal: 9,
+                        paddingVertical: 5,
+
+                        borderRadius: 20,
+
+                        backgroundColor:
+                          YoliaColors.greenLight,
+                      }}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          maxWidth: 150,
+
+                          color:
+                            YoliaColors.greenDark,
+
+                          fontSize: 10,
+                          fontWeight: '700',
+                        }}
+                      >
+                        {item.categoria ||
+                          'Sin categoría'}
+                      </Text>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+      </ScrollView>
     </Screen>
   );
 }

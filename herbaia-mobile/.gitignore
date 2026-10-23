@@ -56,3 +56,5 @@ app-example
 
 /npx
 /server/
+node_modules-respaldo/
+eas-archive/
