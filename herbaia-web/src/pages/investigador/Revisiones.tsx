@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Clock3,
   Eye,
+  Pencil,
   FileSearch,
   FlaskConical,
   ImageOff,
@@ -294,134 +295,127 @@ export default function Revisiones() {
     return `${API_URL}/uploads/${rutaLimpia}`;
   };
 
-  const mostrarDetalle = async (
-    planta: PlantaRevision
-  ): Promise<void> => {
-    const imagen =
-      obtenerImagen(
-        planta.imagen_principal
-      );
+  const campos = [
+    ["nombre_comun", "Nombre común", 150],
+    ["nombre_cientifico", "Nombre científico", 200],
+    ["familia_botanica", "Familia botánica", 150],
+    ["descripcion", "Descripción"],
+    ["habitat", "Hábitat"],
+    ["distribucion_geografica", "Distribución geográfica"],
+    ["indicaciones", "Indicaciones / uso tradicional"],
+    ["beneficios", "Beneficios"],
+    ["parte_utilizada", "Parte utilizada", 150],
+    ["preparacion", "Preparación"],
+    ["administracion", "Administración"],
+    ["dosis", "Dosis"],
+    ["contraindicaciones", "Contraindicaciones"],
+    ["efectos_secundarios", "Efectos secundarios"],
+    ["interacciones", "Interacciones"],
+    ["embarazo_lactancia", "Embarazo y lactancia"],
+    ["nivel_evidencia", "Nivel de evidencia"],
+    ["presentaciones", "Presentaciones"],
+  ] as const;
 
-    await Swal.fire({
-      width: 760,
-      showConfirmButton: false,
-      showCloseButton: true,
+  const opciones: Record<string, string[]> = {
+    embarazo_lactancia: ["permitido", "precaucion", "no_recomendado", "consultar_medico"],
+    nivel_evidencia: ["tradicional", "preliminar", "moderada", "solida"],
+  };
 
-      customClass: {
-        popup:
-          "invest-detail-modal",
-      },
+  const escapar = (valor: unknown) => String(valor ?? "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-      html: `
-        <div class="invest-modal-content">
-          ${
-            imagen
-              ? `
-                <img
-                  src="${imagen}"
-                  alt="${planta.nombre_comun}"
-                  class="invest-modal-image"
-                />
-              `
-              : `
-                <div class="invest-modal-no-image">
-                  Sin imagen disponible
-                </div>
-              `
+  const mostrarDetalle = async (planta: PlantaRevision, editar = false): Promise<void> => {
+    if (!token) {
+      await Swal.fire({ icon: "warning", title: "Sesión no válida" });
+      return;
+    }
+    setProcesandoId(planta.id_planta);
+    try {
+      const url = `${API_URL}/api/investigador/plantas/${planta.id_planta}`;
+      const respuesta = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+      type Opcion = { nombre: string; id_categoria?: number; id_sintoma?: number; observacion?: string | null };
+      type Detalle = PlantaRevision & RespuestaApi & Record<string, unknown> & {
+        categorias_ids: number[]; sintomas_ids: number[];
+        catalogoCategorias: Opcion[]; catalogoSintomas: Opcion[]; sintomas: Opcion[];
+      };
+      const detalle = await leerRespuesta<Detalle>(respuesta);
+      if (!respuesta.ok) throw new Error(detalle.mensaje || "No se pudo consultar la planta.");
+      if (!Array.isArray(detalle.catalogoCategorias) || !Array.isArray(detalle.catalogoSintomas) || !Array.isArray(detalle.categorias_ids) || !Array.isArray(detalle.sintomas_ids)) throw new Error("La API no devolvió los catálogos esperados.");
+      const imagen = obtenerImagen(detalle.imagen_principal);
+      const grupos = [
+        { clave: "categorias", titulo: "Categorías", lista: detalle.catalogoCategorias, ids: detalle.categorias_ids, id: "id_categoria" as const },
+        { clave: "sintomas", titulo: "Síntomas relacionados", lista: detalle.catalogoSintomas, ids: detalle.sintomas_ids, id: "id_sintoma" as const },
+      ];
+      const etiqueta = (v: unknown) => escapar(String(v ?? "").replace(/_/g, " "));
+      const resultado = await Swal.fire({
+        title: editar ? "Editar información científica" : "Información completa",
+        width: 850,
+        customClass: { popup: "invest-edit-modal", confirmButton: "invest-swal-confirm", cancelButton: "invest-swal-cancel" },
+        html: `<div class="invest-edit-content">
+          ${imagen ? `<img class="invest-modal-image" src="${escapar(imagen)}" alt="${escapar(detalle.nombre_comun)}">` : ""}
+          <p class="invest-edit-note">${editar ? "Los cambios no aprueban la planta automáticamente." : "Ficha pendiente de validación científica."}</p>
+          <div class="invest-edit-grid">${campos.map(([clave, titulo, max]) => {
+            const valor = String(detalle[clave] ?? "");
+            const obligatorio = clave === "nombre_comun" || clave === "nombre_cientifico";
+            if (!editar) return `<section class="invest-read-field"><h3>${titulo}</h3><p>${escapar(valor || "Sin información")}</p></section>`;
+            const control = opciones[clave] ? `<select id="invest-${clave}"><option value="">Seleccionar</option>${opciones[clave].map(v => `<option value="${v}" ${v === valor ? "selected" : ""}>${etiqueta(v)}</option>`).join("")}</select>` : max ? `<input id="invest-${clave}" maxlength="${max}" value="${escapar(valor)}" ${obligatorio ? "required" : ""}>` : `<textarea id="invest-${clave}" rows="3">${escapar(valor)}</textarea>`;
+            return `<label class="invest-edit-field" for="invest-${clave}">${titulo}${obligatorio ? " *" : ""}${control}</label>`;
+          }).join("")}</div>
+          ${grupos.map(g => `<section class="invest-edit-group"><h3>${g.titulo}</h3>${editar ? `<div class="invest-check-grid">${g.lista.map(o => `<label><input type="checkbox" name="invest-${g.clave}" value="${Number(o[g.id])}" ${g.ids.includes(Number(o[g.id])) ? "checked" : ""}>${escapar(o.nombre)}</label>`).join("") || "Sin opciones disponibles"}</div>` : `<p>${g.lista.filter(o => g.ids.includes(Number(o[g.id]))).map(o => escapar(o.nombre)).join(", ") || "Sin información"}</p>`}</section>`).join("")}
+          ${!editar && Array.isArray(detalle.sintomas) ? detalle.sintomas.filter(o => o.observacion).map(o => `<p><strong>${escapar(o.nombre)}:</strong> ${escapar(o.observacion)}</p>`).join("") : ""}
+        </div>`,
+        showCancelButton: true,
+        confirmButtonText: editar ? "Guardar cambios" : "Editar información",
+        cancelButtonText: editar ? "Cancelar" : "Cerrar",
+        confirmButtonColor: "#315f4e",
+        reverseButtons: true,
+        showLoaderOnConfirm: editar,
+        allowOutsideClick: () => !Swal.isLoading(),
+        allowEscapeKey: () => !Swal.isLoading(),
+        preConfirm: async () => {
+          if (!editar) return true;
+          const contenedor = Swal.getHtmlContainer();
+          if (!contenedor) return false;
+          const datos: Record<string, string | number[]> = {};
+          for (const [clave] of campos) {
+            const control = contenedor.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(`#invest-${clave}`);
+            if (!control) return false;
+            const valor = control.value.trim();
+            if ((clave === "nombre_comun" || clave === "nombre_cientifico" || opciones[clave]) && !valor) {
+              Swal.showValidationMessage("Completa los nombres y selecciona los valores de evidencia y embarazo.");
+              return false;
+            }
+            if (valor !== String(detalle[clave] ?? "").trim()) datos[clave] = valor;
           }
-
-          <div class="invest-modal-header">
-            <span>
-              ${
-                planta.categoria ||
-                "Sin categoría"
-              }
-            </span>
-
-            <strong>
-              ${
-                planta.nivel_evidencia ||
-                "Tradicional"
-              }
-            </strong>
-          </div>
-
-          <h2>
-            ${planta.nombre_comun}
-          </h2>
-
-          <p class="invest-modal-scientific">
-            ${planta.nombre_cientifico}
-          </p>
-
-          <div class="invest-modal-data">
-            ${
-              planta.familia_botanica
-                ? `
-                  <section>
-                    <h3>
-                      Familia botánica
-                    </h3>
-
-                    <p>
-                      ${planta.familia_botanica}
-                    </p>
-                  </section>
-                `
-                : ""
-            }
-
-            ${
-              planta.descripcion
-                ? `
-                  <section>
-                    <h3>
-                      Descripción
-                    </h3>
-
-                    <p>
-                      ${planta.descripcion}
-                    </p>
-                  </section>
-                `
-                : ""
-            }
-
-            ${
-              planta.indicaciones
-                ? `
-                  <section>
-                    <h3>
-                      Uso tradicional
-                    </h3>
-
-                    <p>
-                      ${planta.indicaciones}
-                    </p>
-                  </section>
-                `
-                : ""
-            }
-
-            ${
-              planta.beneficios
-                ? `
-                  <section>
-                    <h3>
-                      Beneficios
-                    </h3>
-
-                    <p>
-                      ${planta.beneficios}
-                    </p>
-                  </section>
-                `
-                : ""
-            }
-          </div>
-        </div>
-      `,
-    });
+          for (const g of grupos) {
+            const ids = Array.from(contenedor.querySelectorAll<HTMLInputElement>(`input[name="invest-${g.clave}"]:checked`)).map(o => Number(o.value));
+            if (g.clave === "categorias" && !ids.length) { Swal.showValidationMessage("Selecciona al menos una categoría."); return false; }
+            if (ids.length !== g.ids.length || ids.some(id => !g.ids.includes(id))) datos[g.clave] = ids;
+          }
+          if (!Object.keys(datos).length) return { sinCambios: true };
+          try {
+            const respuesta = await fetch(url, { method: "PATCH", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(datos) });
+            const data = await leerRespuesta<RespuestaApi>(respuesta);
+            if (!respuesta.ok) throw new Error(data.mensaje || "No se pudieron guardar los cambios.");
+            return { sinCambios: false };
+          } catch (error) {
+            Swal.showValidationMessage(escapar(obtenerMensajeError(error, "Error al guardar.")));
+            return false;
+          }
+        },
+      });
+      if (resultado.isConfirmed && !editar) {
+        await mostrarDetalle(planta, true);
+      } else if (resultado.isConfirmed && editar) {
+        await cargarPendientes(false, false);
+        await Swal.fire({ icon: "success", title: resultado.value?.sinCambios ? "Sin cambios" : "Información actualizada", text: "La planta sigue pendiente de revisión.", confirmButtonColor: "#315f4e" });
+      }
+    } catch (error) {
+      await Swal.fire({ icon: "error", title: "No se pudo abrir la ficha", text: obtenerMensajeError(error, "Error de conexión.") });
+    } finally {
+      setProcesandoId(null);
+    }
   };
 
   const revisar = async (
@@ -1025,6 +1019,7 @@ export default function Revisiones() {
                         <button
                           type="button"
                           className="invest-detail-button"
+                           disabled={procesandoId !== null}
                           onClick={() => {
                             void mostrarDetalle(
                               planta
@@ -1038,13 +1033,14 @@ export default function Revisiones() {
                           Ver información completa
                         </button>
 
+                        <button type="button" className="invest-detail-button invest-edit-button" disabled={procesandoId !== null} onClick={() => { void mostrarDetalle(planta, true); }}>
+                          <Pencil size={16} /> Editar información
+                        </button>
                         <div className="invest-actions">
                           <button
                             type="button"
                             className="approve"
-                            disabled={
-                              procesando
-                            }
+                            disabled={procesandoId !== null}
                             onClick={() => {
                               void revisar(
                                 planta.id_planta,
@@ -1069,9 +1065,7 @@ export default function Revisiones() {
                           <button
                             type="button"
                             className="reject"
-                            disabled={
-                              procesando
-                            }
+                            disabled={procesandoId !== null}
                             onClick={() => {
                               void revisar(
                                 planta.id_planta,
