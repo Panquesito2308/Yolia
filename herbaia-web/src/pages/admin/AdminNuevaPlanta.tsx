@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import { ArrowLeft, Check, ImagePlus, Save, X } from "lucide-react";
@@ -6,8 +6,15 @@ import { ArrowLeft, Check, ImagePlus, Save, X } from "lucide-react";
 import AdminLayout from "../../layouts/AdminLayout";
 import "../../styles/admin.css";
 
-import { obtenerToken } from "../../utils/auth";
+import { obtenerToken, obtenerUsuarioSesion } from "../../utils/auth";
+import { guardarOperacion } from "../../services/offlineDB";
 import { API_URL } from "../../config/api";
+import {
+  guardarCategorias,
+  guardarSintomas,
+  obtenerCategoriasOffline,
+  obtenerSintomasOffline,
+} from "../../services/catalogosOffline";
 
 type Categoria = {
   id_categoria: number;
@@ -53,6 +60,8 @@ type RespuestaApi = {
   mensaje?: string;
   message?: string;
   id_planta?: number;
+  codigo?: string;
+  planta?: { id_planta: number; nombre_comun: string; nombre_cientifico: string };
 };
 
 type CampoTextoConfig = {
@@ -85,13 +94,13 @@ const formularioInicial: FormPlanta = {
 };
 
 const REGEX_NOMBRE =
-  /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñÇçÀÈÌÒÙàèìòùÂÊÎÔÛâêîôûÄËÏÖÜäëïöü\s.'()/-]+$/;
+  /^[\p{L}\s.'()/-]+$/u;
 
 const REGEX_NOMBRE_CIENTIFICO =
-  /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñÇçÀÈÌÒÙàèìòùÂÊÎÔÛâêîôûÄËÏÖÜäëïöü\s.()/-]+$/;
+  /^[\p{L}\s.()/-]+$/u;
 
 const REGEX_TEXTO_GENERAL =
-  /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñÇçÀÈÌÒÙàèìòùÂÊÎÔÛâêîôûÄËÏÖÜäëïöü0-9\s.,;:()'"¿?¡!%/+°ºª#&\-–—]+$/;
+  /^[\p{L}0-9\s.,;:()'"¿?¡!%/+°ºª#&\-–—]+$/u;
 
 const CAMPOS_TEXTO: CampoTextoConfig[] = [
   { campo: "descripcion", etiqueta: "La descripción general", minimo: 10, maximo: 2000, obligatorio: true },
@@ -116,7 +125,7 @@ const contieneSoloNumeros = (valor: string): boolean =>
   /^\d+(?:[.,]\d+)?$/.test(valor.trim());
 
 const tieneLetras = (valor: string): boolean =>
-  /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/.test(valor);
+  /\p{L}/u.test(valor);
 
 const obtenerMensajeApi = (
   data: RespuestaApi,
@@ -149,14 +158,38 @@ export default function AdminNuevaPlanta() {
   const [errores, setErrores] = useState<ErroresFormulario>({});
 
   useEffect(() => {
+    let activo = true;
+
     const cargarDatos = async () => {
       if (!token) {
         navigate("/login");
         return;
       }
 
+      setLoadingDatos(true);
+
       try {
-        setLoadingDatos(true);
+        // Mostrar primero los catálogos almacenados localmente.
+        const [categoriasLocales, sintomasLocales] = await Promise.all([
+          obtenerCategoriasOffline(),
+          obtenerSintomasOffline(),
+        ]);
+
+        if (!activo) return;
+        setCategorias(categoriasLocales);
+        setSintomas(sintomasLocales);
+
+        if (!navigator.onLine) {
+          if (categoriasLocales.length === 0 || sintomasLocales.length === 0) {
+            await Swal.fire({
+              title: "Datos offline no disponibles",
+              text: "Conéctate a internet al menos una vez para descargar categorías y síntomas.",
+              icon: "warning",
+              confirmButtonColor: "#4c5f4e",
+            });
+          }
+          return;
+        }
 
         const [resCategorias, resSintomas] = await Promise.all([
           fetch(`${API_URL}/api/categorias`, {
@@ -171,40 +204,55 @@ export default function AdminNuevaPlanta() {
         const dataSintomas = await leerRespuesta(resSintomas);
 
         if (!resCategorias.ok) {
-          throw new Error(
-            obtenerMensajeApi(
-              dataCategorias as RespuestaApi,
-              "No se pudieron cargar las categorías"
-            )
-          );
+          throw new Error(obtenerMensajeApi(dataCategorias as RespuestaApi, "No se pudieron cargar las categorías"));
         }
-
         if (!resSintomas.ok) {
-          throw new Error(
-            obtenerMensajeApi(
-              dataSintomas as RespuestaApi,
-              "No se pudieron cargar los síntomas"
-            )
-          );
+          throw new Error(obtenerMensajeApi(dataSintomas as RespuestaApi, "No se pudieron cargar los síntomas"));
+        }
+        if (!Array.isArray(dataCategorias) || !Array.isArray(dataSintomas)) {
+          throw new Error("El servidor devolvió catálogos inválidos.");
         }
 
-        setCategorias(Array.isArray(dataCategorias) ? dataCategorias as Categoria[] : []);
-        setSintomas(Array.isArray(dataSintomas) ? dataSintomas as Sintoma[] : []);
-      } catch (error: unknown) {
-        const mensaje = error instanceof Error ? error.message : "No se pudieron cargar los datos";
+        await Promise.all([
+          guardarCategorias(dataCategorias as Categoria[]),
+          guardarSintomas(dataSintomas as Sintoma[]),
+        ]);
 
-        await Swal.fire({
-          title: "Ocurrió un problema",
-          text: mensaje,
-          icon: "error",
-          confirmButtonColor: "#b85c50",
-        });
+        if (!activo) return;
+        setCategorias(dataCategorias as Categoria[]);
+        setSintomas(dataSintomas as Sintoma[]);
+      } catch (error: unknown) {
+        if (!activo) return;
+        console.error("Error al cargar catálogos:", error);
+
+        try {
+          const [categoriasLocales, sintomasLocales] = await Promise.all([
+            obtenerCategoriasOffline(),
+            obtenerSintomasOffline(),
+          ]);
+          if (!activo) return;
+          setCategorias(categoriasLocales);
+          setSintomas(sintomasLocales);
+          if (categoriasLocales.length > 0 && sintomasLocales.length > 0) return;
+        } catch (errorLocal) {
+          console.error("Error al leer catálogos offline:", errorLocal);
+        }
+
+        if (activo) {
+          await Swal.fire({
+            title: "Catálogos no disponibles",
+            text: "No se pudieron cargar las categorías o los síntomas. Verifica tu conexión.",
+            icon: "warning",
+            confirmButtonColor: "#4c5f4e",
+          });
+        }
       } finally {
-        setLoadingDatos(false);
+        if (activo) setLoadingDatos(false);
       }
     };
 
     void cargarDatos();
+    return () => { activo = false; };
   }, [navigate, token]);
 
   useEffect(() => {
@@ -303,8 +351,53 @@ export default function AdminNuevaPlanta() {
       nuevoValor = value.replace(/^\s+/, "").replace(/\s{3,}/g, "  ");
     }
 
+    if (nombreCampo === "nombre_cientifico") {
+      ultimoNombre.current = limpiarEspacios(nuevoValor);
+      consultaDuplicado.current++;
+    }
     setForm((actual) => ({ ...actual, [nombreCampo]: nuevoValor }));
     setErrores((actuales) => ({ ...actuales, [nombreCampo]: "" }));
+  };
+
+  const consultaDuplicado = useRef(0);
+  const ultimoNombre = useRef("");
+
+  const comprobarDuplicado = async (nombre: string) => {
+    const consulta = ++consultaDuplicado.current;
+    if (!navigator.onLine || !token || loading) return;
+    const claveEspecie = (valor: string) => {
+      const partes = valor.trim().toLowerCase().split(/\s+/);
+      if (partes.some(p => p === "×" || p === "x" || /^(subsp\.?|ssp\.?|var\.?|f\.|forma)$/.test(p))) {
+        return partes.join(" ");
+      }
+      return partes.slice(0, 2).join(" ");
+    };
+    if (nombre.trim().split(/\s+/).length < 2) return;
+    try {
+      const respuesta = await fetch(`${API_URL}/api/admin/plantas`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      if (!respuesta.ok) return;
+      const datos: unknown = await respuesta.json();
+      if (!Array.isArray(datos) || consulta !== consultaDuplicado.current || ultimoNombre.current !== nombre) return;
+      const existente = datos.find((p: { nombre_cientifico?: string }) =>
+        typeof p.nombre_cientifico === "string" && claveEspecie(p.nombre_cientifico) === claveEspecie(nombre)
+      );
+      if (!existente || Swal.isVisible()) return;
+      const decision = await Swal.fire({
+        title: "Esta planta ya existe",
+        text: `${existente.nombre_comun} (${existente.nombre_cientifico}) ya está registrada. Los datos de este formulario no se copiarán automáticamente.`,
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "Complementar información",
+        cancelButtonText: "Volver al formulario",
+        confirmButtonColor: "#4c5f4e",
+      });
+      if (decision.isConfirmed && consulta === consultaDuplicado.current) navigate(`/admin/plantas/editar/${existente.id_planta}`);
+    } catch (error) {
+      console.warn("No se pudo comprobar la especie anticipadamente:", error);
+    }
   };
 
   const validarAlSalir = (
@@ -316,6 +409,11 @@ export default function AdminNuevaPlanta() {
     setErrores((actuales) => ({ ...actuales, [nombreCampo]: mensaje }));
 
     if (!mensaje) {
+      if (nombreCampo === "nombre_cientifico") {
+        const nombre = limpiarEspacios(evento.target.value);
+        ultimoNombre.current = nombre;
+        void comprobarDuplicado(nombre);
+      }
       setForm((actual) => ({
         ...actual,
         [nombreCampo]: limpiarEspacios(actual[nombreCampo]),
@@ -392,15 +490,29 @@ export default function AdminNuevaPlanta() {
 
   const guardarPlanta = async (evento: React.FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
+    consultaDuplicado.current++;
+    if (loading) return;
 
-    if (!token) {
+    const tokenActual = obtenerToken();
+    const usuario = obtenerUsuarioSesion();
+
+    if (!tokenActual || !usuario) {
       navigate("/login");
+      return;
+    }
+
+    if (usuario.rol !== "admin" || !Number.isInteger(usuario.id_usuario)) {
+      await Swal.fire({
+        title: "Acceso no autorizado",
+        text: "Necesitas una sesión de administrador para registrar plantas.",
+        icon: "error",
+        confirmButtonColor: "#b85c50",
+      });
       return;
     }
 
     const erroresFormulario = validarFormulario();
     setErrores(erroresFormulario);
-
     const primerError = Object.values(erroresFormulario).find(Boolean);
     if (primerError) {
       await Swal.fire({
@@ -409,7 +521,6 @@ export default function AdminNuevaPlanta() {
         icon: "warning",
         confirmButtonColor: "#4c5f4e",
       });
-
       document.querySelector(".admin-field-error")?.scrollIntoView({
         behavior: "smooth",
         block: "center",
@@ -417,44 +528,106 @@ export default function AdminNuevaPlanta() {
       return;
     }
 
+    const datosPlanta = Object.fromEntries(
+      Object.entries(form).map(([campo, valor]) => [campo, limpiarEspacios(valor)])
+    );
+
+    const datosPendientes = {
+      ...datosPlanta,
+      categorias: [...categoriasSeleccionadas],
+      sintomas: [...sintomasSeleccionados],
+    };
+
+    // Solo se encola cuando el navegador indica que no hay conexión.
+    // Un fallo tras enviar un POST puede significar que Railway sí lo registró.
+    if (!navigator.onLine) {
+      if (imagen) {
+        const confirmacion = await Swal.fire({
+          title: "La imagen no se guardará offline",
+          text: "Se conservarán los datos de la planta, categorías y síntomas, pero no la imagen seleccionada. ¿Deseas continuar?",
+          icon: "warning",
+          showCancelButton: true,
+          confirmButtonText: "Guardar sin imagen",
+          cancelButtonText: "Volver al formulario",
+          confirmButtonColor: "#4c5f4e",
+        });
+        if (!confirmacion.isConfirmed) return;
+      }
+
+      try {
+        setLoading(true);
+        await guardarOperacion(
+          "CREAR_PLANTA",
+          datosPendientes,
+          String(usuario.id_usuario)
+        );
+        await Swal.fire({
+          title: "Planta guardada en este dispositivo",
+          text: "El borrador quedó pendiente de sincronización. Todavía no se ha registrado en Railway.",
+          icon: "success",
+          confirmButtonColor: "#4c5f4e",
+        });
+        navigate("/admin/plantas");
+      } catch (error: unknown) {
+        const mensaje = error instanceof Error ? error.message : "No se pudo guardar localmente.";
+        await Swal.fire({
+          title: "No se pudo guardar offline",
+          text: mensaje,
+          icon: "error",
+          confirmButtonColor: "#b85c50",
+        });
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
     try {
       setLoading(true);
       const formData = new FormData();
-
-      Object.entries(form).forEach(([campo, valor]) => {
-        formData.append(campo, limpiarEspacios(valor));
+      Object.entries(datosPlanta).forEach(([campo, valor]) => {
+        formData.append(campo, valor);
       });
-
       formData.append("categorias", JSON.stringify(categoriasSeleccionadas));
       formData.append("id_categoria", String(categoriasSeleccionadas[0]));
       formData.append("sintomas", JSON.stringify(sintomasSeleccionados));
-
       if (imagen) formData.append("imagen_principal", imagen);
 
       const respuesta = await fetch(`${API_URL}/api/admin/plantas`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${tokenActual}` },
         body: formData,
       });
-
       const data = await leerRespuesta(respuesta) as RespuestaApi;
+      if (respuesta.status === 409 && data.codigo === "PLANTA_DUPLICADA" && data.planta) {
+        const existente = data.planta;
+        const decision = await Swal.fire({
+          title: "Esta planta ya existe",
+          text: `${existente.nombre_comun} (${existente.nombre_cientifico}) ya está registrada. Puedes abrir su ficha y complementar los datos. Los datos de este formulario no se copiarán automáticamente.`,
+          icon: "warning",
+          showCancelButton: true,
+          confirmButtonText: "Complementar información",
+          cancelButtonText: "Volver al formulario",
+          confirmButtonColor: "#4c5f4e",
+        });
+        if (decision.isConfirmed) navigate(`/admin/plantas/editar/${existente.id_planta}`);
+        return;
+      }
       if (!respuesta.ok) {
         throw new Error(obtenerMensajeApi(data, "No se pudo crear la planta"));
       }
-
       await Swal.fire({
         title: "Planta creada",
-        text: "La planta se guardó correctamente como borrador.",
+        text: "La planta se guardó correctamente en Railway como borrador.",
         icon: "success",
         confirmButtonColor: "#4c5f4e",
       });
-
       navigate("/admin/plantas");
     } catch (error: unknown) {
       const mensaje = error instanceof Error ? error.message : "No se pudo crear la planta";
       await Swal.fire({
-        title: "Ocurrió un problema",
-        text: mensaje,
+        title: "No se confirmó el registro",
+        text: `${mensaje}. Si se perdió la conexión durante el envío, revisa primero el catálogo online antes de intentar guardar de nuevo, para evitar duplicados.`,
         icon: "error",
         confirmButtonColor: "#b85c50",
       });
@@ -490,6 +663,15 @@ export default function AdminNuevaPlanta() {
         </button>
       </section>
 
+      {!navigator.onLine && (
+        <section className="admin-dashboard-card" role="status">
+          <p className="admin-muted">
+            Sin conexión: el borrador se guardará en este dispositivo sin imagen.
+            Permanecerá pendiente hasta que se implemente y ejecute la sincronización.
+          </p>
+        </section>
+      )}
+
       <form className="admin-form" onSubmit={guardarPlanta} noValidate>
         <section className="admin-dashboard-card">
           <h2 className="admin-section-title">Información básica</h2>
@@ -497,7 +679,7 @@ export default function AdminNuevaPlanta() {
           <div className="admin-form-grid">
             <div className={claseCampo("nombre_comun")}>
               <label htmlFor="nombre_comun">Nombre común *</label>
-              <input id="nombre_comun" type="text" name="nombre_comun" value={form.nombre_comun} onChange={cambiarValor} onBlur={validarAlSalir} minLength={2} maxLength={100} placeholder="Ejemplo: Árnica mexicana" aria-invalid={Boolean(errores.nombre_comun)} />
+              <input id="nombre_comun" type="text" name="nombre_comun" value={form.nombre_comun} onChange={cambiarValor} onBlur={validarAlSalir} minLength={2} maxLength={100} placeholder="Ejemplo: Ãrnica mexicana" aria-invalid={Boolean(errores.nombre_comun)} />
               {errores.nombre_comun && <small className="admin-error-text">{errores.nombre_comun}</small>}
             </div>
 
@@ -713,7 +895,7 @@ export default function AdminNuevaPlanta() {
         <div className="admin-form-actions">
           <button type="button" className="admin-secondary-btn" onClick={() => navigate("/admin/plantas")} disabled={loading}>Cancelar</button>
           <button type="submit" className="admin-primary-btn" disabled={loading}>
-            <Save size={18} /> {loading ? "Guardando..." : "Guardar borrador"}
+            <Save size={18} /> {loading ? "Guardando..." : navigator.onLine ? "Guardar borrador" : "Guardar borrador offline"}
           </button>
         </div>
       </form>

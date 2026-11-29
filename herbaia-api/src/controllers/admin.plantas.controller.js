@@ -410,6 +410,25 @@ const obtenerPlantaAdmin = async (req, res) => {
 // REGISTRO NORMAL + SINCRONIZACIÓN OFFLINE
 // =====================================================
 
+// Identidad básica de especie; conserva rangos infraespecíficos e híbridos.
+const claveEspecie = (nombre) => {
+  const partes = String(nombre || "").trim().toLowerCase().split(/\s+/);
+  if (partes.length < 2) return partes.join(" ");
+  if (partes.some(p => p === "×" || p === "x" || /^(subsp\.?|ssp\.?|var\.?|f\.|forma)$/.test(p))) {
+    return partes.join(" ");
+  }
+  return partes.slice(0, 2).join(" ");
+};
+
+const buscarPlantaDuplicada = async (connection, nombre, excluir = null) => {
+  const [filas] = await connection.query(
+    "SELECT id_planta, nombre_comun, nombre_cientifico, estado_revision FROM plantas"
+  );
+  const clave = claveEspecie(nombre);
+  return filas.find(p => Number(p.id_planta) !== Number(excluir) &&
+    claveEspecie(p.nombre_cientifico) === clave) || null;
+};
+
 const crearPlantaAdmin = async (req, res) => {
   let connection;
   let transaccionIniciada = false;
@@ -539,6 +558,17 @@ const crearPlantaAdmin = async (req, res) => {
       return res.status(400).json({
         mensaje:
           "Uno o más síntomas seleccionados no existen",
+      });
+    }
+
+    const duplicada = await buscarPlantaDuplicada(connection, nombre_cientifico);
+    if (duplicada) {
+      await connection.rollback();
+      transaccionIniciada = false;
+      return res.status(409).json({
+        codigo: "PLANTA_DUPLICADA",
+        mensaje: "Esta especie ya está registrada en Yolia.",
+        planta: duplicada,
       });
     }
 
@@ -815,6 +845,17 @@ const actualizarPlantaAdmin = async (req, res) => {
       });
     }
 
+    const duplicada = await buscarPlantaDuplicada(connection, nombre_cientifico, idPlanta);
+    if (duplicada) {
+      await connection.rollback();
+      transaccionIniciada = false;
+      return res.status(409).json({
+        codigo: "PLANTA_DUPLICADA",
+        mensaje: "Esta especie ya está registrada en Yolia.",
+        planta: duplicada,
+      });
+    }
+
     const idCategoriaPrincipal = categorias[0];
 
     const imagenPrincipal = req.file
@@ -880,11 +921,18 @@ const actualizarPlantaAdmin = async (req, res) => {
       [idPlanta]
     );
 
-    await connection.query(
-      `DELETE FROM plantas_sintomas
-       WHERE id_planta = ?`,
-      [idPlanta]
-    );
+    // Conservar las observaciones de las asociaciones que siguen seleccionadas.
+    if (sintomas.length > 0) {
+      await connection.query(
+        `DELETE FROM plantas_sintomas WHERE id_planta = ?
+         AND id_sintoma NOT IN (${sintomas.map(() => "?").join(",")})`,
+        [idPlanta, ...sintomas]
+      );
+    } else {
+      await connection.query(
+        "DELETE FROM plantas_sintomas WHERE id_planta = ?", [idPlanta]
+      );
+    }
 
     await guardarCategoriasPlanta(
       connection,

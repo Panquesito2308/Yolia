@@ -1,3 +1,4 @@
+
 import {
   LayoutDashboard,
   Leaf,
@@ -7,6 +8,7 @@ import {
   ClipboardCheck,
   CreditCard,
   Settings,
+  RefreshCw,
 } from "lucide-react";
 
 import { NavLink } from "react-router-dom";
@@ -31,6 +33,11 @@ const opcionesMenu: OpcionMenu[] = [
     ruta: "/admin/plantas",
     texto: "Plantas",
     icono: Leaf,
+  },
+  {
+    ruta: "/admin/sincronizacion",
+    texto: "Sincronización",
+    icono: RefreshCw,
   },
   {
     ruta: "/admin/revisiones",
@@ -67,8 +74,7 @@ const opcionesMenu: OpcionMenu[] = [
 export default function AdminSidebar() {
   return (
     <aside className="admin-sidebar">
-      {/* LOGO */}
-
+      {/* LOGOTIPO */}
       <div className="admin-sidebar-brand">
         <img
           src={logoYolia}
@@ -83,6 +89,7 @@ export default function AdminSidebar() {
         Menú principal
       </span>
 
+      {/* NAVEGACIÓN */}
       <nav className="admin-sidebar-nav">
         {opcionesMenu.map((opcion) => {
           const Icono = opcion.icono;
@@ -113,6 +120,7 @@ export default function AdminSidebar() {
         })}
       </nav>
 
+      {/* PIE DEL MENÚ */}
       <div className="admin-sidebar-footer">
         <div className="admin-sidebar-footer-icon">
           <Leaf size={17} />

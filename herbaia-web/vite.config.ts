@@ -8,6 +8,7 @@ export default defineConfig({
 
     VitePWA({
       registerType: "autoUpdate",
+      strategies: "generateSW",
 
       includeAssets: [
         "favicon.ico",
@@ -18,7 +19,6 @@ export default defineConfig({
       manifest: {
         name: "Yolia",
         short_name: "Yolia",
-
         description:
           "Aplicación web progresiva para la consulta de plantas medicinales.",
 
@@ -50,12 +50,28 @@ export default defineConfig({
       },
 
       workbox: {
-        globPatterns: [
-          "**/*.{js,css,html,ico,svg,webp}",
+globPatterns: [
+  "**/*.{js,css,html,ico,svg}",
+],
+
+        globIgnores: [
+          "**/assets/cicatrizantes-*.png",
+          "**/assets/calmantes-*.png",
+          "**/assets/digestivas-*.png",
         ],
 
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+
         cleanupOutdatedCaches: true,
+
         navigateFallback: "/index.html",
+
+        navigateFallbackDenylist: [
+          /^\/api\//,
+        ],
+
+        clientsClaim: true,
+        skipWaiting: true,
       },
     }),
   ],
@@ -66,11 +82,10 @@ export default defineConfig({
 
   preview: {
     host: true,
-
     allowedHosts: [
       "reliable-dream-production-a4d1.up.railway.app",
-       "yolia.net",
-    "www.yolia.net",
-  ],
+      "yolia.net",
+      "www.yolia.net",
+    ],
   },
 });

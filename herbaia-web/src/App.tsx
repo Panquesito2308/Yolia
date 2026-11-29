@@ -83,6 +83,7 @@ import PremiumResultado from "./pages/PremiumResultado";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminPlantas from "./pages/admin/AdminPlantas";
 import AdminNuevaPlanta from "./pages/admin/AdminNuevaPlanta";
+import AdminSincronizacion from "./pages/admin/AdminSincronizacion";
 import AdminEditarPlanta from "./pages/admin/AdminEditarPlanta";
 import AdminInvestigadores from "./pages/admin/AdminInvestigadores";
 import AdminCentros from "./pages/admin/AdminCentros";
@@ -574,6 +575,14 @@ export default function App() {
         {/* ==========================================
             ADMIN
         ========================================== */}
+        <Route
+  path="/admin/sincronizacion"
+  element={
+    <AdminRoute>
+      <AdminSincronizacion />
+    </AdminRoute>
+  }
+/>
 
         <Route
           path="/admin"

@@ -6,6 +6,7 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { openDB, type DBSchema } from "idb";
 import {
   AlertCircle,
   CheckCircle2,
@@ -21,12 +22,14 @@ import {
   Trash2,
   X,
   XCircle,
+  WifiOff,
+  Wifi,
 } from "lucide-react";
 
 import AdminLayout from "../../layouts/AdminLayout";
 import "../../styles/admin.css";
 
-import { obtenerToken } from "../../utils/auth";
+import { obtenerToken, obtenerUsuarioSesion } from "../../utils/auth";
 import { API_URL } from "../../config/api";
 
 type EstadoRevision =
@@ -60,6 +63,53 @@ type RespuestaError = {
   mensaje?: string;
   message?: string;
 };
+
+// Copia local del catálogo por administrador. Solo datos, nunca imágenes.
+interface CatalogoOfflineDB extends DBSchema {
+  catalogos: {
+    key: string;
+    value: {
+      usuarioId: string;
+      plantas: PlantaAdmin[];
+      guardadoEn: number;
+    };
+  };
+}
+
+const catalogoDB = openDB<CatalogoOfflineDB>(
+  "yolia-admin-plantas-cache",
+  1,
+  {
+    upgrade(db) {
+      if (!db.objectStoreNames.contains("catalogos")) {
+        db.createObjectStore("catalogos", { keyPath: "usuarioId" });
+      }
+    },
+  }
+);
+
+async function guardarCatalogo(usuarioId: string, plantas: PlantaAdmin[]) {
+  const db = await catalogoDB;
+  await db.put("catalogos", {
+    usuarioId,
+    plantas: plantas.slice(0, 100).map((planta) => ({
+      ...planta,
+      imagen_principal: null,
+    })),
+    guardadoEn: Date.now(),
+  });
+}
+
+async function leerCatalogo(usuarioId: string): Promise<PlantaAdmin[]> {
+  const db = await catalogoDB;
+  const registro = await db.get("catalogos", usuarioId);
+  return registro?.plantas ?? [];
+}
+
+// Imagen local incrustada en el código; no requiere Internet ni se guarda en IndexedDB.
+const IMAGEN_SIN_FOTO = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="520" viewBox="0 0 800 520"><rect width="800" height="520" fill="#d9ddda"/><text x="400" y="275" font-family="Arial,sans-serif" font-size="55" fill="#888f8b" text-anchor="middle">Sin imagen</text></svg>'
+)}`;
 
 const nombresEstado: Record<
   EstadoRevision,
@@ -132,6 +182,8 @@ function normalizarTexto(
 export default function AdminPlantas() {
   const navigate = useNavigate();
   const token = obtenerToken();
+  const usuarioId = String(obtenerUsuarioSesion()?.id_usuario ?? "");
+  const [modoOffline, setModoOffline] = useState(!navigator.onLine);
 
   const [plantas, setPlantas] = useState<
     PlantaAdmin[]
@@ -149,71 +201,105 @@ export default function AdminPlantas() {
   const [filtroEstado, setFiltroEstado] =
     useState<FiltroEstado>("todas");
 
-  const cargarPlantas =
-    useCallback(async (): Promise<void> => {
-      if (!token) {
-        navigate("/login", {
-          replace: true,
-        });
+  const cargarPlantas = useCallback(async (): Promise<void> => {
+    if (!token || !usuarioId) {
+      navigate("/login", { replace: true });
+      return;
+    }
 
-        return;
-      }
+    setLoading(true);
+    setError("");
 
+    // Mostrar el catálogo local de inmediato si el navegador está sin conexión.
+    if (!navigator.onLine) {
       try {
-        setLoading(true);
-        setError("");
-
-        const respuesta = await fetch(
-          `${API_URL}/api/admin/plantas`,
-          {
-            method: "GET",
-            headers: {
-              Authorization:
-                `Bearer ${token}`,
-            },
-          }
-        );
-
-        const data =
-          await leerRespuesta<
-            PlantaAdmin[] & RespuestaError
-          >(respuesta);
-
-        if (!respuesta.ok) {
-          throw new Error(
-            obtenerMensajeError(
-              data,
-              "No se pudieron cargar las plantas."
-            )
-          );
+        const locales = await leerCatalogo(usuarioId);
+        setPlantas(locales);
+        setModoOffline(true);
+        if (locales.length === 0) {
+          setError("No hay plantas guardadas en este dispositivo. Conéctate a Internet y abre el catálogo una vez para almacenarlo.");
         }
-
-        setPlantas(
-          Array.isArray(data)
-            ? data
-            : []
-        );
-      } catch (errorCapturado: unknown) {
-        const mensaje =
-          errorCapturado instanceof Error
-            ? errorCapturado.message
-            : "No se pudieron cargar las plantas.";
-
-        setError(mensaje);
+      } catch {
+        setError("No se pudo abrir el catálogo local.");
       } finally {
         setLoading(false);
       }
-    }, [navigate, token]);
+      return;
+    }
+
+    try {
+      const respuesta = await fetch(`${API_URL}/api/admin/plantas`, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await leerRespuesta<PlantaAdmin[] & RespuestaError>(respuesta);
+
+      if (respuesta.status === 401 || respuesta.status === 403) {
+        throw new Error("La sesión no está autorizada. Inicia sesión nuevamente.");
+      }
+      if (!respuesta.ok) {
+        throw new Error(obtenerMensajeError(data, "No se pudieron cargar las plantas."));
+      }
+      if (!Array.isArray(data)) {
+        throw new Error("El servidor devolvió un catálogo no válido.");
+      }
+
+      setPlantas(data);
+      setModoOffline(false);
+      try {
+        await guardarCatalogo(usuarioId, data);
+      } catch (errorCache) {
+        console.warn("No se pudo actualizar IndexedDB:", errorCache);
+      }
+    } catch (errorCapturado: unknown) {
+      const mensaje = errorCapturado instanceof Error
+        ? errorCapturado.message
+        : "No se pudieron cargar las plantas.";
+      // Una sesión rechazada no debe permitir recuperar datos privados en caché.
+      if (mensaje.startsWith("La sesión no está autorizada")) {
+        setPlantas([]);
+        setError(mensaje);
+      } else {
+        try {
+          const locales = await leerCatalogo(usuarioId);
+          if (locales.length > 0) {
+            setPlantas(locales);
+            setModoOffline(true);
+            setError("");
+          } else {
+            setPlantas([]);
+            setError(mensaje);
+          }
+        } catch {
+          setPlantas([]);
+          setError(mensaje);
+        }
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [navigate, token, usuarioId]);
 
   useEffect(() => {
     void cargarPlantas();
+  }, [cargarPlantas]);
+
+  useEffect(() => {
+    const alVolver = () => { void cargarPlantas(); };
+    const alDesconectar = () => setModoOffline(true);
+    window.addEventListener("online", alVolver);
+    window.addEventListener("offline", alDesconectar);
+    return () => {
+      window.removeEventListener("online", alVolver);
+      window.removeEventListener("offline", alDesconectar);
+    };
   }, [cargarPlantas]);
 
   const obtenerImagen = (
     imagen: string | null
   ): string => {
     if (!imagen) {
-      return "https://placehold.co/800x520?text=Sin+imagen";
+      return IMAGEN_SIN_FOTO;
     }
 
     if (
@@ -292,11 +378,12 @@ export default function AdminPlantas() {
   const eliminarPlanta = async (
     planta: PlantaAdmin
   ): Promise<void> => {
+    if (modoOffline) {
+      mostrarToast("warning", "Necesitas conexión para realizar esta acción.");
+      return;
+    }
     if (!token) {
-      navigate("/login", {
-        replace: true,
-      });
-
+      navigate("/login", { replace: true });
       return;
     }
 
@@ -356,6 +443,7 @@ export default function AdminPlantas() {
         "success",
         "Planta eliminada correctamente"
       );
+      void cargarPlantas();
     } catch (errorCapturado: unknown) {
       const mensaje =
         errorCapturado instanceof Error
@@ -374,11 +462,12 @@ export default function AdminPlantas() {
   const enviarRevision = async (
     planta: PlantaAdmin
   ): Promise<void> => {
+    if (modoOffline) {
+      mostrarToast("warning", "Necesitas conexión para realizar esta acción.");
+      return;
+    }
     if (!token) {
-      navigate("/login", {
-        replace: true,
-      });
-
+      navigate("/login", { replace: true });
       return;
     }
 
@@ -442,6 +531,7 @@ export default function AdminPlantas() {
         "success",
         "Planta enviada a revisión"
       );
+      void cargarPlantas();
     } catch (errorCapturado: unknown) {
       const mensaje =
         errorCapturado instanceof Error
@@ -590,6 +680,24 @@ export default function AdminPlantas() {
           </div>
         </section>
 
+        {modoOffline && (
+          <div role="status" style={{
+            padding: "12px 16px", marginBottom: 18, borderRadius: 12,
+            background: "#fff6df", color: "#76531b", display: "flex",
+            alignItems: "center", gap: 10, fontWeight: 600,
+          }}>
+            <WifiOff size={19} />
+            Mostrando plantas guardadas en este dispositivo. La edición y revisión requieren Internet.
+          </div>
+        )}
+        {!modoOffline && !loading && !error && (
+          <div role="status" style={{
+            display: "flex", alignItems: "center", gap: 7,
+            color: "#35654c", fontSize: 13, marginBottom: 12,
+          }}>
+            <Wifi size={16} /> Catálogo actualizado y disponible sin conexión (solo datos).
+          </div>
+        )}
         <section className="yolia-plants-summary">
           <SummaryCard
             icon={<Leaf size={20} />}
@@ -811,11 +919,12 @@ export default function AdminPlantas() {
                       planta
                     )}
                     imagen={obtenerImagen(
-                      planta.imagen_principal
+                      modoOffline ? null : planta.imagen_principal
                     )}
-                    puedeEnviar={puedeEnviarRevision(
+                    puedeEnviar={!modoOffline && puedeEnviarRevision(
                       planta.estado_revision
                     )}
+                    soloLectura={modoOffline}
                     onEdit={() =>
                       navigate(
                         `/admin/plantas/editar/${planta.id_planta}`
@@ -878,6 +987,7 @@ type PlantCardProps = {
   categorias: string[];
   imagen: string;
   puedeEnviar: boolean;
+  soloLectura: boolean;
   onEdit: () => void;
   onSend: () => void;
   onDelete: () => void;
@@ -888,6 +998,7 @@ function PlantCard({
   categorias,
   imagen,
   puedeEnviar,
+  soloLectura,
   onEdit,
   onSend,
   onDelete,
@@ -904,7 +1015,7 @@ function PlantCard({
               null;
 
             evento.currentTarget.src =
-              "https://placehold.co/800x520?text=Sin+imagen";
+              IMAGEN_SIN_FOTO;
           }}
         />
 
@@ -950,6 +1061,7 @@ function PlantCard({
             type="button"
             className="yolia-card-edit-button"
             onClick={onEdit}
+            disabled={soloLectura}
           >
             <Pencil size={16} />
             Editar
@@ -963,6 +1075,7 @@ function PlantCard({
                 title="Enviar a revisión"
                 aria-label={`Enviar ${planta.nombre_comun} a revisión`}
                 onClick={onSend}
+                disabled={soloLectura}
               >
                 <Send size={16} />
               </button>
