@@ -1,3 +1,4 @@
+
 {
   "cli": {
     "version": ">= 18.7.0",
@@ -9,10 +10,27 @@
       "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "developmentClient": false,
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://yolia-production.up.railway.app",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "617736950097-4amlof6dmi77g5g67vqmu92fn43pokst.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "617736950097-relht0jl93r6ralsfc1g78i6d6fco0ou.apps.googleusercontent.com"
+      }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://yolia-production.up.railway.app",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "617736950097-4amlof6dmi77g5g67vqmu92fn43pokst.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "617736950097-relht0jl93r6ralsfc1g78i6d6fco0ou.apps.googleusercontent.com"
+      }
     }
   },
   "submit": {

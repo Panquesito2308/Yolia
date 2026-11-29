@@ -6,16 +6,15 @@ import {
 } from "@/store/authStore";
 
 import { loadFavorites } from "@/store/favoritesStore";
+import LoadingScreen from "@/components/LoadingScreen";
 
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef } from "react";
 
 import {
-  ActivityIndicator,
   AppState,
   type AppStateStatus,
-  View,
 } from "react-native";
 
 import "react-native-reanimated";
@@ -27,7 +26,7 @@ export const unstable_settings = {
 export default function RootLayout() {
   const { ready, token } = useAuth();
 
-const ultimoEstadoApp = useRef<AppStateStatus | null>(null);
+  const ultimoEstadoApp = useRef<AppStateStatus | null>(null);
 
   // RECUPERAR SESIÓN GUARDADA
   useEffect(() => {
@@ -107,25 +106,12 @@ const ultimoEstadoApp = useRef<AppStateStatus | null>(null);
     };
   }, [ready, token]);
 
-  // PANTALLA DE CARGA
+  // NUEVA PANTALLA DE CARGA ANIMADA
   if (!ready) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: "#F4F6F8",
-          justifyContent: "center",
-          alignItems: "center",
-        }}
-      >
-        <ActivityIndicator
-          size="large"
-          color="#166534"
-        />
-      </View>
-    );
+    return <LoadingScreen />;
   }
 
+  // NAVEGACIÓN PRINCIPAL
   return (
     <>
       <Stack>

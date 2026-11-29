@@ -1,3 +1,4 @@
+
 import { YoliaColors } from '@/constants/yoliaTheme';
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
@@ -88,6 +89,11 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="scan"
         options={{
+          // OCULTAR MENÚ DENTRO DEL ESCÁNER
+          tabBarStyle: {
+            display: 'none',
+          },
+
           tabBarIcon: ({ focused }) => (
             <View
               style={{

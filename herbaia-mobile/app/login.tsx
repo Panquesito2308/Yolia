@@ -30,6 +30,8 @@ import {
 
   Platform,
 
+  Linking,
+
   ScrollView,
 
   StyleSheet,
@@ -74,6 +76,8 @@ const C = {
 
 };
 
+const TERMINOS_URL = 'https://yolia.net/terminos';
+
 const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
 
 const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
@@ -100,88 +104,15 @@ function correoValido(email: string): boolean {
 
 }
 
+function nombreValido(nombre: string): boolean {
 
-function passwordBytes(password: string): number {
-
-  return encodeURIComponent(password).replace(/%[0-9A-F]{2}/gi, 'x').length;
-
-}
-
-function reglasPassword(password: string) {
-
-  return [
-
-    { texto: '8 caracteres o más', cumple: password.length >= 8 },
-
-    { texto: 'Una letra mayúscula (A-Z)', cumple: /[A-ZÁÉÍÓÚÑ]/.test(password) },
-
-    { texto: 'Una letra minúscula (a-z)', cumple: /[a-záéíóúñ]/.test(password) },
-
-    { texto: 'Al menos un número (0-9)', cumple: /[0-9]/.test(password) },
-
-    { texto: 'Un símbolo como @, # o !', cumple: /[^\p{L}\p{N}\s]/u.test(password) },
-
-    { texto: 'Que no sea demasiado larga', cumple: passwordBytes(password) <= 72 },
-
-  ];
+  return nombre.length >= 3 && nombre.length <= 120 && /^[\p{L}\p{M}\s.'-]+$/u.test(nombre);
 
 }
 
 function passwordValida(password: string): boolean {
 
-  return reglasPassword(password).every(regla => regla.cumple);
-
-}
-
-type Campo = 'nombre' | 'correo' | 'password' | 'confirmacion';
-
-type ErroresCampos = Partial<Record<Campo, string>>;
-
-function validarNombre(nombre: string): string {
-
-  const valor = nombre.trim();
-
-  if (!valor) return 'Escribe tu nombre completo.';
-
-  if (!/^[\p{L}\p{M}\s.'-]+$/u.test(valor)) return 'Solo se permiten letras, espacios, puntos, apóstrofes y guiones. Ej: Juan Pérez';
-
-  if (valor.length < 3) return 'El nombre debe tener al menos 3 caracteres.';
-
-  if (valor.length > 120) return 'El nombre no puede superar 120 caracteres.';
-
-  return '';
-
-}
-
-function validarCampos(mode: 'login' | 'register', nombre: string, correo: string, password: string, confirmacion: string): ErroresCampos {
-
-  const errores: ErroresCampos = {};
-
-  if (mode === 'register') {
-
-    const nombreError = validarNombre(nombre);
-
-    if (nombreError) errores.nombre = nombreError;
-
-  }
-
-  if (!correo.trim()) errores.correo = 'Escribe tu correo electrónico.';
-
-  else if (!correoValido(correo.trim().toLowerCase())) errores.correo = 'Introduce un correo electrónico válido. Ej: juan@ejemplo.com';
-
-  if (!password) errores.password = 'Escribe tu contraseña.';
-
-  else if (mode === 'register' && !passwordValida(password)) errores.password = passwordBytes(password) > 72 ? 'Tu contraseña es demasiado larga.' : 'Completa los requisitos de tu contraseña.';
-
-  if (mode === 'register') {
-
-    if (!confirmacion) errores.confirmacion = 'Confirma tu contraseña.';
-
-    else if (password !== confirmacion) errores.confirmacion = 'Las contraseñas no coinciden.';
-
-  }
-
-  return errores;
+  return password.length >= 8 && new TextEncoder().encode(password).length <= 72;
 
 }
 
@@ -207,11 +138,7 @@ export default function LoginScreen() {
 
   const [error, setError] = useState('');
 
-const [, setErroresCampos] = useState<ErroresCampos>({});
-
-  const [tocados, setTocados] = useState<Partial<Record<Campo, boolean>>>({});
-
-  const [intentoEnviar, setIntentoEnviar] = useState(false);
+  const [aceptaTerminos, setAceptaTerminos] = useState(false);
 
   const [mostrarPassword, setMostrarPassword] = useState(false);
 
@@ -233,15 +160,33 @@ const [, setErroresCampos] = useState<ErroresCampos>({});
 
     setError('');
 
-    setIntentoEnviar(true);
+    if (!email) return setError('Escribe tu correo electrónico.');
 
-    const errores = validarCampos(mode, name, email, pass, confirmacion);
+    if (!correoValido(email)) return setError('Escribe un correo electrónico válido.');
 
-    setErroresCampos(errores);
+    if (!pass) return setError('Escribe tu contraseña.');
 
-    if (Object.keys(errores).length > 0) return;
+    if (mode === 'register') {
 
+      if (!nombreValido(name)) {
 
+        return setError('El nombre debe tener entre 3 y 120 caracteres. Solo se permiten letras, espacios, apóstrofes, puntos y guiones.');
+
+      }
+
+      if (!passwordValida(pass)) {
+
+        return setError('La contraseña debe tener al menos 8 caracteres y no superar 72 bytes.');
+
+      }
+
+      if (!confirmacion) return setError('Confirma tu contraseña.');
+
+      if (pass !== confirmacion) return setError('Las contraseñas no coinciden.');
+
+      if (!aceptaTerminos) return setError('Debes aceptar los Términos y Condiciones para crear tu cuenta.');
+
+    }
 
     try {
 
@@ -275,6 +220,14 @@ const [, setErroresCampos] = useState<ErroresCampos>({});
 
     setError('');
 
+    if (mode === 'register' && !aceptaTerminos) {
+
+      setError('Debes aceptar los Términos y Condiciones antes de continuar con Google.');
+
+      return;
+
+    }
+
     try {
 
       setGoogleLoading(true);
@@ -285,10 +238,13 @@ const [, setErroresCampos] = useState<ErroresCampos>({});
 
       }
 
-      // Desvincular la selección previa antes de solicitar una cuenta.
-      await GoogleSignin.signOut();
-
-      const resultado = await GoogleSignin.signIn();
+      // Cierra la selección anterior para solicitar la cuenta de Google nuevamente.
+        try {
+          await GoogleSignin.signOut();
+        } catch (error) {
+          console.log('No había una sesión anterior de Google:', error);
+        }
+        const resultado = await GoogleSignin.signIn();
 
       if (!isSuccessResponse(resultado)) return;
 
@@ -334,17 +290,13 @@ const [, setErroresCampos] = useState<ErroresCampos>({});
 
     setError('');
 
-    setErroresCampos({});
-
-    setTocados({});
-
-    setIntentoEnviar(false);
-
     setNombre('');
 
     setPassword('');
 
     setConfirmarPassword('');
+
+    setAceptaTerminos(false);
 
     setMostrarPassword(false);
 
@@ -353,48 +305,6 @@ const [, setErroresCampos] = useState<ErroresCampos>({});
     setMode(actual => actual === 'login' ? 'register' : 'login');
 
   }
-
-  function actualizarCampo(campo: Campo, texto: string) {
-
-    if (campo === 'nombre') setNombre(texto);
-
-    if (campo === 'correo') setCorreo(texto);
-
-    if (campo === 'password') setPassword(texto);
-
-    if (campo === 'confirmacion') setConfirmarPassword(texto);
-
-    if (error) setError('');
-
-    setErroresCampos(prev => ({ ...prev, [campo]: undefined, ...(campo === 'password' ? { confirmacion: undefined } : {}) }));
-
-  }
-
-  function mensajeCampo(campo: Campo): string | undefined {
-
-    // Recalcular mientras se escribe para que un error corregido desaparezca.
-
-    if (campo === 'password' && mode === 'register') return undefined;
-
-    if (!tocados[campo] && !intentoEnviar) {
-
-    if (campo === 'nombre' && nombre && !/^[\p{L}\p{M}\s.'-]+$/u.test(nombre)) return validarNombre(nombre);
-
-    if (campo === 'confirmacion' && confirmarPassword && confirmarPassword !== password) return 'Las contraseñas no coinciden.';
-
-    return undefined;
-
-  }
-
-    const errores = validarCampos(mode, nombre, correo, password, confirmarPassword);
-
-    if (campo === 'password' && mode === 'register') return undefined; // La lista comunica cada requisito
-
-    return errores[campo];
-
-  }
-
-  const passwordReglas = reglasPassword(password);
 
   if (ready && user) return <Redirect href="/(tabs)" />;
 
@@ -470,27 +380,23 @@ const [, setErroresCampos] = useState<ErroresCampos>({});
 
               <Field label="Nombre completo" icon="person-outline" placeholder="Tu nombre completo" value={nombre}
 
-                onChangeText={texto => actualizarCampo('nombre', texto)} onBlur={() => setTocados(prev => ({ ...prev, nombre: true }))}
+                onChangeText={texto => { setNombre(texto); if (error) setError(''); }} autoCapitalize="words"
 
-                error={mensajeCampo('nombre')} autoCapitalize="words" editable={!bloqueado} returnKeyType="next" maxLength={120} />
+                editable={!bloqueado} returnKeyType="next" maxLength={120} />
 
             )}
 
             <Field label="Correo electrónico" icon="mail-outline" placeholder="ejemplo@correo.com" value={correo}
 
-              onChangeText={texto => actualizarCampo('correo', texto)} onBlur={() => setTocados(prev => ({ ...prev, correo: true }))}
-
-              error={mensajeCampo('correo')} autoCapitalize="none" autoCorrect={false}
+              onChangeText={texto => { setCorreo(texto); if (error) setError(''); }} autoCapitalize="none" autoCorrect={false}
 
               keyboardType="email-address" editable={!bloqueado} returnKeyType="next" maxLength={254} />
 
             <PasswordField label="Contraseña" placeholder="Ingresa tu contraseña" value={password}
 
-              onChangeText={texto => actualizarCampo('password', texto)} onBlur={() => setTocados(prev => ({ ...prev, password: true }))}
+              onChangeText={texto => { setPassword(texto); if (error) setError(''); }} visible={mostrarPassword}
 
-              error={mode === 'login' ? mensajeCampo('password') : undefined}
-
-              visible={mostrarPassword} onToggle={() => setMostrarPassword(actual => !actual)} editable={!bloqueado}
+              onToggle={() => setMostrarPassword(actual => !actual)} editable={!bloqueado}
 
               onSubmitEditing={mode === 'login' ? () => void onSubmit() : undefined} />
 
@@ -498,51 +404,51 @@ const [, setErroresCampos] = useState<ErroresCampos>({});
 
               <>
 
-                <View style={styles.rulesBox}>
-
-                  <Text style={styles.passwordExample}>Por ejemplo: <Text style={styles.exampleStrong}>PlantaVerde2026!</Text></Text>
-
-                  <Text style={styles.exampleTip}>Crea una contraseña diferente a la del ejemplo.</Text>
-
-                  <Text style={styles.rulesTitle}>Tu contraseña debe tener:</Text>
-
-                  {passwordReglas.map(regla => (
-
-                    <View key={regla.texto} style={styles.ruleRow}>
-
-                      <Ionicons name={regla.cumple ? 'checkmark-circle' : 'ellipse-outline'} size={17}
-
-                        color={regla.cumple ? C.green : (intentoEnviar ? C.danger : C.muted)} />
-
-                      <Text style={[styles.ruleText, regla.cumple && styles.ruleSuccess,
-
-                        intentoEnviar && !regla.cumple && styles.ruleError]}>{regla.texto}</Text>
-
-                    </View>
-
-                  ))}
-
-                </View>
-
                 <PasswordField label="Confirmar contraseña" placeholder="Repite tu contraseña" value={confirmarPassword}
 
-                  onChangeText={texto => actualizarCampo('confirmacion', texto)}
+                  onChangeText={texto => { setConfirmarPassword(texto); if (error) setError(''); }} visible={mostrarConfirmacion}
 
-                  onBlur={() => setTocados(prev => ({ ...prev, confirmacion: true }))}
+                  onToggle={() => setMostrarConfirmacion(actual => !actual)} editable={!bloqueado}
 
-                  error={mensajeCampo('confirmacion')}
+                  onSubmitEditing={() => void onSubmit()} />
 
-                  visible={mostrarConfirmacion} onToggle={() => setMostrarConfirmacion(actual => !actual)}
-
-                  editable={!bloqueado} onSubmitEditing={() => void onSubmit()} />
-
-                {!!confirmarPassword && !mensajeCampo('confirmacion') && password === confirmarPassword && (
-
-                  <Text style={styles.matchText}><Ionicons name="checkmark-circle" size={15} color={C.green} /> Las contraseñas coinciden</Text>
-
-                )}
+                <Text style={styles.helper}>Usa al menos 8 caracteres para proteger tu cuenta.</Text>
 
               </>
+
+            )}
+
+            {mode === 'register' && (
+
+              <View style={styles.termsContainer}>
+
+                <TouchableOpacity
+
+                  onPress={() => setAceptaTerminos(actual => !actual)}
+
+                  disabled={bloqueado}
+
+                  accessibilityRole="checkbox"
+
+                  accessibilityState={{ checked: aceptaTerminos }}
+
+                  style={styles.termsCheckbox}
+
+                >
+
+                  <Ionicons name={aceptaTerminos ? 'checkbox' : 'square-outline'} size={25} color={C.green} />
+
+                  <Text style={styles.termsText}>He leído y acepto los Términos y Condiciones de Yolia.</Text>
+
+                </TouchableOpacity>
+
+                <TouchableOpacity onPress={() => void Linking.openURL(TERMINOS_URL)} accessibilityRole="link">
+
+                  <Text style={styles.termsLink}>Leer Términos y Condiciones</Text>
+
+                </TouchableOpacity>
+
+              </View>
 
             )}
 
@@ -620,7 +526,7 @@ const [, setErroresCampos] = useState<ErroresCampos>({});
 
             </TouchableOpacity>
 
-            <Text style={styles.footer}>Al utilizar Yolia aceptas nuestros términos de uso y aviso de privacidad.</Text>
+            <Text style={styles.footer}>Consulta los Términos y Condiciones de Yolia antes de registrarte.</Text>
 
           </View>
 
@@ -634,9 +540,7 @@ const [, setErroresCampos] = useState<ErroresCampos>({});
 
 }
 
-type CampoProps = ComponentProps<typeof TextInput> & { label: string; error?: string };
-
-function Field({ label, icon, error, ...props }: CampoProps & { icon: keyof typeof Ionicons.glyphMap }) {
+function Field({ label, icon, ...props }: { label: string; icon: keyof typeof Ionicons.glyphMap } & ComponentProps<typeof TextInput>) {
 
   return (
 
@@ -644,15 +548,13 @@ function Field({ label, icon, error, ...props }: CampoProps & { icon: keyof type
 
       <Text style={styles.fieldLabel}>{label}</Text>
 
-      <View style={[styles.inputContainer, !!error && styles.inputError]}>
+      <View style={styles.inputContainer}>
 
-        <Ionicons name={icon} size={19} color={error ? C.danger : C.green} />
+        <Ionicons name={icon} size={19} color={C.green} />
 
         <TextInput placeholderTextColor={C.muted} style={styles.input} {...props} />
 
       </View>
-
-      {!!error && <Text style={styles.fieldError}><Ionicons name="alert-circle-outline" size={13} color={C.danger} /> {error}</Text>}
 
     </View>
 
@@ -660,11 +562,11 @@ function Field({ label, icon, error, ...props }: CampoProps & { icon: keyof type
 
 }
 
-function PasswordField({ label, visible, onToggle, error, ...props }: CampoProps & {
+function PasswordField({ label, visible, onToggle, ...props }: {
 
-  visible: boolean; onToggle: () => void;
+  label: string; visible: boolean; onToggle: () => void;
 
-}) {
+} & ComponentProps<typeof TextInput>) {
 
   return (
 
@@ -672,13 +574,11 @@ function PasswordField({ label, visible, onToggle, error, ...props }: CampoProps
 
       <Text style={styles.fieldLabel}>{label}</Text>
 
-      <View style={[styles.inputContainer, !!error && styles.inputError]}>
+      <View style={styles.inputContainer}>
 
-        <Ionicons name="lock-closed-outline" size={19} color={error ? C.danger : C.green} />
+        <Ionicons name="lock-closed-outline" size={19} color={C.green} />
 
-        <TextInput placeholderTextColor={C.muted} secureTextEntry={!visible} autoCapitalize="none"
-
-          autoCorrect={false} style={styles.input} {...props} />
+        <TextInput placeholderTextColor={C.muted} secureTextEntry={!visible} autoCapitalize="none" autoCorrect={false} style={styles.input} {...props} />
 
         <TouchableOpacity onPress={onToggle} hitSlop={10} accessibilityLabel={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
 
@@ -687,8 +587,6 @@ function PasswordField({ label, visible, onToggle, error, ...props }: CampoProps
         </TouchableOpacity>
 
       </View>
-
-      {!!error && <Text style={styles.fieldError}><Ionicons name="alert-circle-outline" size={13} color={C.danger} /> {error}</Text>}
 
     </View>
 
@@ -756,30 +654,6 @@ const styles = StyleSheet.create({
 
   helper: { color: C.muted, fontSize: 12, marginTop: -6, marginBottom: 15 },
 
-  inputError: { borderColor: C.danger, borderWidth: 1.5 },
-
-  fieldError: { color: C.danger, fontSize: 12, marginTop: 6, lineHeight: 18 },
-
-  rulesBox: { backgroundColor: C.greenLight, borderRadius: 14, padding: 14, marginTop: -3, marginBottom: 18 },
-
-  passwordExample: { color: C.text, fontSize: 12, marginBottom: 3 },
-
-  exampleStrong: { color: C.green, fontWeight: '800' },
-
-  exampleTip: { color: C.muted, fontSize: 11, marginBottom: 12 },
-
-  rulesTitle: { color: C.text, fontWeight: '700', fontSize: 12, marginBottom: 9 },
-
-  ruleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-
-  ruleText: { color: C.muted, fontSize: 12, flex: 1 },
-
-  ruleSuccess: { color: C.green, fontWeight: '700' },
-
-  ruleError: { color: C.danger },
-
-  matchText: { color: C.green, fontSize: 12, fontWeight: '700', marginTop: -8, marginBottom: 16 },
-
   forgotButton: { alignSelf: 'flex-end', marginTop: 1, marginBottom: 19 },
 
   forgotText: { color: C.green, fontSize: 13, fontWeight: '700' },
@@ -815,6 +689,14 @@ const styles = StyleSheet.create({
   guestButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
 
   guestText: { color: C.green, fontSize: 13, fontWeight: '800' },
+
+  termsContainer: { marginBottom: 18, padding: 14, borderRadius: 15, backgroundColor: C.greenLight },
+
+  termsCheckbox: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+
+  termsText: { color: C.text, fontSize: 13, flex: 1, lineHeight: 19 },
+
+  termsLink: { color: C.green, fontSize: 13, fontWeight: '800', marginTop: 10, marginLeft: 35, textDecorationLine: 'underline' },
 
   footer: { color: C.muted, textAlign: 'center', fontSize: 11, lineHeight: 17, marginTop: 15, paddingHorizontal: 15 },
 

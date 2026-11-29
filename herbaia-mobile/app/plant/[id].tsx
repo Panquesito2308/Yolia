@@ -588,7 +588,7 @@ export default function PlantDetail() {
           false
         }
         contentContainerStyle={{
-          paddingBottom: 130,
+          paddingBottom: 36,
         }}
         bounces={false}
       >
@@ -1259,79 +1259,6 @@ export default function PlantDetail() {
         </View>
       </ScrollView>
 
-      {/*
-      |--------------------------------------------------------------------------
-      | PREGUNTAR A YOLIA
-      |--------------------------------------------------------------------------
-      */}
-
-      <View
-        style={{
-          position: 'absolute',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          padding: 20,
-          backgroundColor:
-            'rgba(255,255,255,0.95)',
-          borderTopWidth: 1,
-          borderColor:
-            'rgba(0,0,0,0.05)',
-        }}
-      >
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() =>
-            router.push({
-              pathname: '/chat',
-              params: {
-                plant:
-                  plant.nombre_comun,
-              },
-            })
-          }
-          style={{
-            backgroundColor:
-              '#166534',
-            borderRadius: 100,
-            paddingVertical: 16,
-            justifyContent:
-              'center',
-            alignItems: 'center',
-            flexDirection: 'row',
-
-            shadowColor:
-              '#166534',
-            shadowOpacity: 0.3,
-            shadowRadius: 15,
-
-            shadowOffset: {
-              width: 0,
-              height: 6,
-            },
-
-            elevation: 8,
-          }}
-        >
-          <Ionicons
-            name="sparkles"
-            size={20}
-            color="#FFFFFF"
-          />
-
-          <Text
-            style={{
-              color: '#FFFFFF',
-              fontWeight: 'bold',
-              fontSize: 16,
-              marginLeft: 10,
-              letterSpacing: 0.5,
-            }}
-          >
-            Preguntar a Yolia
-          </Text>
-        </TouchableOpacity>
-      </View>
     </View>
   );
 }

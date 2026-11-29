@@ -7,7 +7,6 @@ import { useRouter } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { fetch } from 'expo/fetch';
 import { useEffect, useRef, useState } from 'react';
-
 import {
   ActivityIndicator,
   Alert,
@@ -19,32 +18,27 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-
 import { scanHistory } from '@/store/historyStore';
 import { useAuth } from '@/store/authStore';
-
 // Cambia a false después de comprobar que la fotografía se ve bien.
 const PRUEBA_CAMARA = false;
-
 const LIMITE_ESCANEOS_DIARIOS = 3;
 const STORAGE_KEY = 'yolia.daily_scans';
-
 function claveContador(idUsuario: number | null): string {
   return idUsuario === null ? STORAGE_KEY : `${STORAGE_KEY}.usuario.${idUsuario}`;
 }
-
 type ScanData = {
   fecha: string;
   usados: number;
 };
-
 type PlantResult = {
+  category?: string;
+  scientificName?: string;
   plantId: string;
   name: string;
   confidence: string;
   description: string;
 };
-
 type IdentifyResponse = {
   ok?: boolean;
   identificada?: boolean;
@@ -52,26 +46,55 @@ type IdentifyResponse = {
   confianza?: number;
   mensaje?: string;
 };
+type CatalogPlant = {
+  id_planta?: string | number;
+  id?: string | number;
+  nombre_comun?: string;
+  nombre?: string;
+  nombre_cientifico?: string;
+  categoria?: string | { nombre?: string };
+  nombre_categoria?: string;
+};
+function normalizarNombre(valor: string): string {
+  return valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[_-]/g, ' ').replace(/[^a-z0-9 ]/g, '')
+    .replace(/\s+/g, ' ').trim();
+}
+async function buscarEnCatalogo(apiUrl: string, nombre: string): Promise<CatalogPlant | null> {
+  try {
+    const respuesta = await fetch(`${apiUrl}/api/plantas`);
+    if (!respuesta.ok) return null;
+    const datos: unknown = await respuesta.json();
+    const lista: CatalogPlant[] = Array.isArray(datos) ? datos :
+      datos && typeof datos === 'object' && 'plantas' in datos &&
+      Array.isArray((datos as { plantas: unknown }).plantas)
+        ? (datos as { plantas: CatalogPlant[] }).plantas : [];
+    const buscado = normalizarNombre(nombre);
+    return lista.find((p) =>
+      [p.nombre_comun, p.nombre, p.nombre_cientifico].some(
+        (n) => typeof n === 'string' && normalizarNombre(n) === buscado
+      )
+    ) ?? null;
+  } catch (error) {
+    console.warn('No se pudo consultar el catálogo:', error);
+    return null;
+  }
+}
 
 function obtenerFechaActual() {
   const ahora = new Date();
-
   const year = ahora.getFullYear();
   const month = String(ahora.getMonth() + 1).padStart(2, '0');
   const day = String(ahora.getDate()).padStart(2, '0');
-
   return `${year}-${month}-${day}`;
 }
-
 async function leerContador(clave: string): Promise<ScanData> {
   const fecha = obtenerFechaActual();
   const guardado = await AsyncStorage.getItem(clave);
-
   if (guardado) {
     try {
       const data = JSON.parse(guardado) as ScanData;
       const usados = Number(data.usados);
-
       if (data.fecha === fecha && Number.isFinite(usados)) {
         return {
           fecha,
@@ -85,38 +108,31 @@ async function leerContador(clave: string): Promise<ScanData> {
       // Se reemplaza un contador inválido.
     }
   }
-
   const inicial: ScanData = { fecha, usados: 0 };
-
   await AsyncStorage.setItem(
     clave,
     JSON.stringify(inicial)
   );
-
   return inicial;
 }
-
 export default function ScanScreen() {
   const router = useRouter();
   const isFocused = useIsFocused();
   const { ready, user, token } = useAuth();
-  const idUsuario = ready && token && user ? user.id_usuario : null;
+  const tieneSesion = Boolean(ready && token && user);
+  const idUsuario = tieneSesion && user ? user.id_usuario : null;
   const esPremium = Boolean(ready && token && user?.es_premium);
   const claveActual = claveContador(idUsuario);
   const claveActualRef = useRef(claveActual);
-
   const [permission, requestPermission, getPermission] =
     useCameraPermissions();
-
   const cameraRef = useRef<CameraView | null>(null);
   const ocupadoRef = useRef(false);
   const mountedRef = useRef(true);
   const requestRef = useRef<AbortController | null>(null);
-
   const [appActiva, setAppActiva] = useState(
     AppState.currentState === 'active'
   );
-
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [cameraKey, setCameraKey] = useState(0);
@@ -127,33 +143,27 @@ export default function ScanScreen() {
   const [escaneosUsados, setEscaneosUsados] = useState(0);
   const [cargandoLimite, setCargandoLimite] = useState(true);
   const [errorLimite, setErrorLimite] = useState(false);
-
   const escaneosRestantes = esPremium
     ? Infinity
     : Math.max(LIMITE_ESCANEOS_DIARIOS - escaneosUsados, 0);
-
   const camaraVisible =
     isFocused &&
     appActiva &&
     !photo &&
     permission?.granted === true;
-
   useEffect(() => {
     mountedRef.current = true;
-
     return () => {
       mountedRef.current = false;
       requestRef.current?.abort();
     };
   }, []);
-
   useEffect(() => {
     const subscription = AppState.addEventListener(
       'change',
       (estado) => {
         setAppActiva(estado === 'active');
         setCameraReady(false);
-
         if (estado === 'active') {
           void getPermission().catch((error) => {
             console.warn('No se pudo revisar el permiso:', error);
@@ -161,34 +171,26 @@ export default function ScanScreen() {
         }
       }
     );
-
     return () => subscription.remove();
   }, [getPermission]);
-
   useEffect(() => {
     claveActualRef.current = claveActual;
   }, [claveActual]);
-
   useEffect(() => {
     if (!isFocused || !appActiva || !ready) {
       return;
     }
-
     let vigente = true;
-
     async function cargar() {
       setCargandoLimite(true);
       setErrorLimite(false);
-
       try {
         const data = await leerContador(claveActual);
-
         if (vigente) {
           setEscaneosUsados(data.usados);
         }
       } catch (error) {
         console.error('Error cargando contador:', error);
-
         if (vigente) {
           setErrorLimite(true);
         }
@@ -198,14 +200,11 @@ export default function ScanScreen() {
         }
       }
     }
-
     void cargar();
-
     return () => {
       vigente = false;
     };
   }, [isFocused, appActiva, ready, claveActual]);
-
   function mostrarLimite() {
     Alert.alert(
       'Límite diario alcanzado',
@@ -213,25 +212,21 @@ export default function ScanScreen() {
       [{ text: 'Entendido' }]
     );
   }
-
   function reiniciarCamara() {
     setCameraReady(false);
     setCameraError(null);
     setCameraKey((actual) => actual + 1);
   }
-
   function reintentar() {
     if (ocupadoRef.current) {
       return;
     }
-
     setCameraReady(false);
     setCameraError(null);
     setResult(null);
     setPhoto(null);
     setCameraKey((actual) => actual + 1);
   }
-
   async function solicitarPermiso() {
     try {
       if (permission?.canAskAgain === false) {
@@ -246,53 +241,47 @@ export default function ScanScreen() {
       );
     }
   }
-
   async function analyzePlant(imageUri: string): Promise<boolean> {
+    if (!ready || !user || !token) {
+      Alert.alert('Inicia sesión', 'Debes iniciar sesión para identificar plantas.');
+      return false;
+    }
     setLoading(true);
     setResult(null);
-
     const controller = new AbortController();
     requestRef.current = controller;
-
     const timeout = setTimeout(
       () => controller.abort(),
       60000
     );
-
     try {
       const apiUrl = process.env.EXPO_PUBLIC_API_URL
         ?.trim()
         .replace(/\/+$/, '');
-
       if (!apiUrl) {
         throw new Error(
           'Configura EXPO_PUBLIC_API_URL en el .env de la app móvil.'
         );
       }
-
       const archivo = new File(imageUri);
-
       if (!archivo.exists) {
         throw new Error(
           'No se encontró la fotografía. Intenta tomar otra.'
         );
       }
-
       const formData = new FormData();
       formData.append('imagen', archivo, 'planta.jpg');
-
       const response = await fetch(
         `${apiUrl}/api/ia/identificar`,
         {
           method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
           body: formData,
           signal: controller.signal,
         }
       );
-
       const texto = await response.text();
       let data: IdentifyResponse;
-
       try {
         data = JSON.parse(texto);
       } catch {
@@ -300,17 +289,14 @@ export default function ScanScreen() {
           `El servidor devolvió una respuesta no válida (HTTP ${response.status}).`
         );
       }
-
       if (!response.ok || !data?.ok) {
         throw new Error(
           data?.mensaje || 'No se pudo analizar la imagen.'
         );
       }
-
       if (!mountedRef.current) {
         return false;
       }
-
       if (!data.identificada || !data.planta) {
         Alert.alert(
           'Sin identificación',
@@ -318,12 +304,16 @@ export default function ScanScreen() {
         );
         return true;
       }
-
       const nombre = String(data.planta).replace(/_/g, ' ');
       const confianza = Number(data.confianza);
-
+      const catalogo = await buscarEnCatalogo(apiUrl, nombre);
+      if (!mountedRef.current) return false;
+      const categoria = typeof catalogo?.categoria === 'string'
+        ? catalogo.categoria : catalogo?.categoria?.nombre ?? catalogo?.nombre_categoria;
       const plantData: PlantResult = {
-        plantId: '',
+        category: categoria,
+        scientificName: catalogo?.nombre_cientifico,
+        plantId: catalogo?.id_planta != null || catalogo?.id != null ? String(catalogo.id_planta ?? catalogo.id) : '',
         name: nombre.charAt(0).toUpperCase() + nombre.slice(1),
         confidence: Number.isFinite(confianza)
           ? `${confianza.toFixed(2)}%`
@@ -331,9 +321,7 @@ export default function ScanScreen() {
         description:
           'Identificación preliminar mediante inteligencia artificial. No utilices esta predicción como única referencia para consumir o aplicar una planta.',
       };
-
       setResult(plantData);
-
       scanHistory.unshift({
         id: Date.now().toString(),
         ...plantData,
@@ -343,34 +331,35 @@ export default function ScanScreen() {
       return true;
     } catch (error) {
       console.error('Error al analizar planta:', error);
-
       if (!mountedRef.current) {
         return false;
       }
-
       const mensaje =
         controller.signal.aborted
           ? 'El análisis se interrumpió o el servidor tardó demasiado en responder.'
           : error instanceof Error
             ? error.message
             : 'No se pudo conectar con el servidor de Yolia.';
-
       Alert.alert('Error al analizar', mensaje);
       return false;
     } finally {
       clearTimeout(timeout);
-
       if (requestRef.current === controller) {
         requestRef.current = null;
       }
-
       if (mountedRef.current) {
         setLoading(false);
       }
     }
   }
-
   async function takePhoto() {
+    if (!ready || !user || !token) {
+      Alert.alert('Inicia sesión', 'Debes iniciar sesión para escanear plantas.', [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Iniciar sesión', onPress: () => router.push('/login') },
+      ]);
+      return;
+    }
     if (
       ocupadoRef.current ||
       !cameraReady ||
@@ -379,58 +368,47 @@ export default function ScanScreen() {
     ) {
       return;
     }
-
     if (!PRUEBA_CAMARA && (!ready || cargandoLimite || errorLimite)) {
       return;
     }
-
     ocupadoRef.current = true;
     setCapturando(true);
-
     try {
       let contador: ScanData | null = null;
       const claveAlCapturar = claveActual;
       const premiumAlCapturar = esPremium;
-
       if (!PRUEBA_CAMARA && !premiumAlCapturar) {
         contador = await leerContador(claveAlCapturar);
+        if (!ready || !user || !token) return;
         if (claveActualRef.current !== claveAlCapturar) return;
         setEscaneosUsados(contador.usados);
-
         if (contador.usados >= LIMITE_ESCANEOS_DIARIOS) {
           mostrarLimite();
           return;
         }
       }
-
       const camera = cameraRef.current;
-
       if (!camera) {
         return;
       }
-
       const foto = await camera.takePictureAsync({
         quality: 0.8,
       });
-
       if (!foto?.uri || !mountedRef.current) {
         return;
       }
-
       setCameraReady(false);
       setResult(null);
       setPhoto(foto.uri);
-
       // En modo prueba solo mostramos la fotografía.
       if (PRUEBA_CAMARA) {
         return;
       }
-
+      if (!ready || !user || !token) return;
       const analisisCorrecto = await analyzePlant(foto.uri);
-
       // Solo cobrar análisis procesados correctamente por el servidor.
       // No cobrar errores de Roboflow, red o configuración.
-      if (analisisCorrecto && !premiumAlCapturar && contador) {
+      if (analisisCorrecto && !premiumAlCapturar && contador && ready && user && token) {
         const nuevosDatos: ScanData = {
           fecha: contador.fecha,
           usados: Math.min(contador.usados + 1, LIMITE_ESCANEOS_DIARIOS),
@@ -445,7 +423,6 @@ export default function ScanScreen() {
       }
     } catch (error) {
       console.error('Error capturando fotografía:', error);
-
       if (mountedRef.current) {
         Alert.alert(
           'No se pudo completar la captura',
@@ -456,13 +433,34 @@ export default function ScanScreen() {
       }
     } finally {
       ocupadoRef.current = false;
-
       if (mountedRef.current) {
         setCapturando(false);
       }
     }
   }
-
+  if (!ready) {
+    return (
+      <View style={styles.permissionContainer}>
+        <ActivityIndicator size="large" color="#166534" />
+        <Text style={styles.permissionText}>Comprobando sesión…</Text>
+      </View>
+    );
+  }
+  if (!tieneSesion) {
+    return (
+      <View style={styles.permissionContainer}>
+        <Ionicons name="lock-closed-outline" size={56} color="#166534" />
+        <Text style={styles.permissionTitle}>Inicia sesión para escanear</Text>
+        <Text style={styles.permissionText}>Puedes explorar el catálogo como invitado, pero necesitas iniciar sesión para identificar plantas.</Text>
+        <TouchableOpacity style={styles.permissionButton} onPress={() => router.push('/login')}>
+          <Text style={styles.permissionButtonText}>Iniciar sesión</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={{ marginTop: 18 }} onPress={() => router.replace('/(tabs)')}>
+          <Text style={{ color: '#166534', fontWeight: '700' }}>Volver al catálogo</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
   if (!permission) {
     return (
       <View style={styles.permissionContainer}>
@@ -473,23 +471,19 @@ export default function ScanScreen() {
       </View>
     );
   }
-
   if (!permission.granted) {
     return (
       <View style={styles.permissionContainer}>
         <View style={styles.permissionIcon}>
           <Ionicons name="camera" size={48} color="#166534" />
         </View>
-
         <Text style={styles.permissionTitle}>
           Permiso de cámara
         </Text>
-
         <Text style={styles.permissionText}>
           Yolia necesita acceso a tu cámara para analizar
           e identificar plantas medicinales.
         </Text>
-
         <TouchableOpacity
           onPress={() => void solicitarPermiso()}
           style={styles.permissionButton}
@@ -500,10 +494,17 @@ export default function ScanScreen() {
               : 'Abrir ajustes'}
           </Text>
         </TouchableOpacity>
+        <TouchableOpacity
+          style={{ marginTop: 18 }}
+          onPress={() => router.replace('/(tabs)')}
+        >
+          <Text style={{ color: '#166534', fontWeight: '700' }}>
+            Regresar al inicio
+          </Text>
+        </TouchableOpacity>
       </View>
     );
   }
-
   return (
     <View style={styles.container}>
       {photo ? (
@@ -536,21 +537,18 @@ export default function ScanScreen() {
           }}
         />
       ) : null}
-
       <LinearGradient
         pointerEvents="none"
         colors={['rgba(0,0,0,0.75)', 'transparent']}
         style={styles.topGradient}
       />
-
       <TouchableOpacity
-        onPress={() => router.back()}
+        onPress={() => router.replace('/(tabs)')}
         style={styles.closeButton}
         accessibilityLabel="Cerrar escáner"
       >
         <Ionicons name="close" size={24} color="#FFFFFF" />
       </TouchableOpacity>
-
       {!photo && (
         <View style={styles.counterContainer}>
           <Ionicons
@@ -571,7 +569,6 @@ export default function ScanScreen() {
           </Text>
         </View>
       )}
-
       {!photo && (
         <View
           style={styles.scannerContainer}
@@ -584,15 +581,12 @@ export default function ScanScreen() {
                 size={42}
                 color="#FFFFFF"
               />
-
               <Text style={styles.scannerText}>
                 No se pudo iniciar la cámara
               </Text>
-
               <Text style={styles.cameraErrorText}>
                 {cameraError}
               </Text>
-
               <TouchableOpacity
                 onPress={reiniciarCamara}
                 style={styles.permissionButton}
@@ -612,13 +606,11 @@ export default function ScanScreen() {
                   <View style={[styles.corner, styles.topLeft]} />
                   <View style={[styles.corner, styles.topRight]} />
                 </View>
-
                 <View style={styles.cornerRow}>
                   <View style={[styles.corner, styles.bottomLeft]} />
                   <View style={[styles.corner, styles.bottomRight]} />
                 </View>
               </View>
-
               {!cameraReady && (
                 <ActivityIndicator
                   color="#FFFFFF"
@@ -626,13 +618,11 @@ export default function ScanScreen() {
                   style={{ marginTop: 24 }}
                 />
               )}
-
               <Text style={styles.scannerText}>
                 {cameraReady
                   ? 'Apunta hacia la planta'
                   : 'Iniciando cámara…'}
               </Text>
-
               {!PRUEBA_CAMARA &&
                 !cargandoLimite &&
                 !esPremium && escaneosRestantes === 0 && (
@@ -651,7 +641,6 @@ export default function ScanScreen() {
           )}
         </View>
       )}
-
       <View style={styles.bottomContainer}>
         {!photo && (
           <View style={styles.frameContent}>
@@ -681,7 +670,6 @@ export default function ScanScreen() {
                 <View style={styles.captureInner} />
               )}
             </TouchableOpacity>
-
             <Text style={styles.bottomCounter}>
               {PRUEBA_CAMARA
                 ? 'La prueba no consume escaneos'
@@ -695,7 +683,6 @@ export default function ScanScreen() {
             </Text>
           </View>
         )}
-
         {loading && (
           <View style={styles.loadingCard}>
             <ActivityIndicator size="large" color="#166534" />
@@ -707,7 +694,6 @@ export default function ScanScreen() {
             </Text>
           </View>
         )}
-
         {photo && !loading && !result && (
           <View style={styles.loadingCard}>
             <Text style={styles.loadingTitle}>
@@ -715,13 +701,11 @@ export default function ScanScreen() {
                 ? 'Fotografía de prueba'
                 : 'Fotografía capturada'}
             </Text>
-
             <Text style={styles.previewText}>
               {PRUEBA_CAMARA
                 ? 'Revisa si la fotografía muestra la planta o si también está negra.'
                 : 'Puedes tomar otra fotografía para volver a intentarlo.'}
             </Text>
-
             <TouchableOpacity
               onPress={reintentar}
               disabled={capturando}
@@ -733,7 +717,6 @@ export default function ScanScreen() {
             </TouchableOpacity>
           </View>
         )}
-
         {result && !loading && (
           <View style={styles.resultCard}>
             <View style={styles.resultHeader}>
@@ -742,20 +725,17 @@ export default function ScanScreen() {
                   RESULTADO DE IA
                 </Text>
               </View>
-
               <Text style={styles.confidence}>
                 {result.confidence}
               </Text>
             </View>
-
             <Text style={styles.plantName}>
               {result.name}
             </Text>
-
-            <Text style={styles.description}>
-              {result.description}
-            </Text>
-
+            {!!result.scientificName && <Text style={styles.scientificName}>{result.scientificName}</Text>}
+            {!!result.category && <Text style={styles.categoryText}>Tipo: {result.category}</Text>}
+            <Text style={styles.description}>{result.description}</Text>
+            {!result.plantId && <Text style={styles.catalogNotice}>Esta planta aún no tiene una ficha vinculada en el catálogo.</Text>}
             <View style={styles.remainingBox}>
               <Ionicons
                 name="scan-outline"
@@ -770,7 +750,6 @@ export default function ScanScreen() {
                   : 'Has utilizado tus 3 escaneos de hoy'}
               </Text>
             </View>
-
             <View style={styles.actions}>
               <TouchableOpacity
                 onPress={
@@ -786,7 +765,6 @@ export default function ScanScreen() {
                     : 'Escanear otra'}
                 </Text>
               </TouchableOpacity>
-
               {!!result.plantId && (
                 <TouchableOpacity
                   onPress={() =>
@@ -798,7 +776,7 @@ export default function ScanScreen() {
                   style={styles.detailsButton}
                 >
                   <Text style={styles.detailsText}>
-                    Ver detalles
+                    Más información
                   </Text>
                 </TouchableOpacity>
               )}
@@ -809,7 +787,6 @@ export default function ScanScreen() {
     </View>
   );
 }
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -1069,6 +1046,9 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: -1,
   },
+  scientificName: { color: '#6B7280', fontStyle: 'italic', fontSize: 15, marginTop: 4 },
+  categoryText: { color: '#166534', fontSize: 14, fontWeight: '700', marginTop: 8 },
+  catalogNotice: { color: '#92400E', fontSize: 12, marginBottom: 12 },
   description: {
     color: '#4B5563',
     lineHeight: 24,

@@ -1284,10 +1284,7 @@ export default function ProfileScreen() {
                   text="Escaneos ilimitados"
                 />
 
-                <PremiumBenefit
-                  icon="ban-outline"
-                  text="Experiencia sin anuncios"
-                />
+
 
                 <PremiumBenefit
                   icon="sparkles-outline"

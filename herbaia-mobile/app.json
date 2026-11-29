@@ -1,10 +1,11 @@
+
 {
   "expo": {
     "name": "Yolia",
     "slug": "herbaia-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/YOLIA.png",
+    "icon": "./assets/images/pwa-512x512.png",
     "scheme": "yolia",
     "userInterfaceStyle": "automatic",
 
@@ -18,20 +19,19 @@
       "bundleIdentifier": "net.yolia.app"
     },
 
-    "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
-      },
-      "predictiveBackGestureEnabled": false,
-      "package": "net.yolia.app"
-    },
+"android": {
+  "icon": "./assets/images/pwa-512x512.png",
+  "predictiveBackGestureEnabled": false,
+  "package": "net.yolia.app",
+  "blockedPermissions": [
+    "android.permission.RECORD_AUDIO",
+    "android.permission.SYSTEM_ALERT_WINDOW"
+  ]
+},
 
     "web": {
       "output": "static",
-      "favicon": "./assets/images/YOLIA-W.png"
+      "favicon": "./assets/images/pwa-512x512.png"
     },
 
     "plugins": [
@@ -61,14 +61,6 @@
         "@react-native-google-signin/google-signin",
         {
           "iosUrlScheme": "com.googleusercontent.apps.617736950097-relht0jl93r6ralsfc1g78i6d6fco0ou"
-        }
-      ],
-
-      [
-        "react-native-google-mobile-ads",
-        {
-          "androidAppId": "ca-app-pub-3940256099942544~3347511713",
-          "iosAppId": "ca-app-pub-3940256099942544~1458002511"
         }
       ]
     ],
