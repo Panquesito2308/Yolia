@@ -831,4 +831,28 @@
   .profile-dropdown {
     animation: none;
   }
+}/* BOTÓN DE DESCARGA YOLIA MOBILE */
+
+.navbar-download-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #183326;
+  color: #ffffff !important;
+  padding: 9px 14px;
+  border-radius: 10px;
+  white-space: nowrap;
+  transition: all 0.25s ease;
+}
+
+.navbar-download-link:hover {
+  background: #39734e;
+  color: #ffffff !important;
+  transform: translateY(-2px);
+}
+
+.navbar-download-link.active {
+  background: #28543c;
+  color: #ffffff !important;
 }

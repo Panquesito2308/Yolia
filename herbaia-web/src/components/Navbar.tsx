@@ -17,6 +17,7 @@ import Swal from "sweetalert2";
 import {
   ChevronDown,
   Crown,
+  Download,
   Heart,
   LogOut,
   Menu,
@@ -372,6 +373,17 @@ export default function Navbar() {
           }`}
         >
           Sobre
+        </Link>
+
+        <Link
+          to="/descargar"
+          onClick={cerrarMenus}
+          className={`navbar-link navbar-download-link ${
+            linkActivo("/descargar") ? "active" : ""
+          }`}
+        >
+          <Download size={16} />
+          Descargar app
         </Link>
 
                 <Link

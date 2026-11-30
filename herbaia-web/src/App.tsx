@@ -46,6 +46,7 @@ import SobreHerbaIA from "./pages/SobreHerbaIA";
 import Consejos from "./pages/Consejos";
 import Favoritos from "./pages/Favoritos";
 import GuiaEscaneo from "./pages/GuiaEscaneo";
+import Descargar from "./pages/Descargar";
 
 /* ==========================================
    PÁGINAS LEGALES Y SOPORTE
@@ -444,6 +445,11 @@ export default function App() {
         <Route
           path="/guia-escaneo"
           element={<GuiaEscaneo />}
+        />
+
+        <Route
+          path="/descargar"
+          element={<Descargar />}
         />
 
         {/* ==========================================
